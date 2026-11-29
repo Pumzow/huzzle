@@ -1,4 +1,9 @@
 import { appConfig, resolveAssetPath } from "./config/appConfig";
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import {
+  SystemBarsManager,
+  type SystemBarStyle,
+} from "@pumzow/game-engine";
 import { sceneRegistry } from "./navigation/sceneRegistry";
 import { platformSession } from "./services/platformSession";
 import { AdsManager } from "./systems/ads/adsManager";
@@ -14,6 +19,13 @@ import { levelModeStore } from "./services/levelModeStore";
 
 export class HuzzleApplication {
   private readonly adsManager = new AdsManager();
+  private readonly systemBarsManager = new SystemBarsManager({
+    document: typeof document === "undefined" ? null : document,
+    isNativePlatform: () => Capacitor.isNativePlatform(),
+    setStyle: (style: SystemBarStyle) => SystemBars.setStyle({
+      style: style === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark,
+    }),
+  });
   private readonly sceneManager: SceneManager;
   private readonly debugPanel: DebugPanel | null;
   private readonly gameAudioController: GameAudioController;
@@ -58,6 +70,7 @@ export class HuzzleApplication {
     this.debugPanel?.destroy();
     this.gameAudioController.destroy();
     void this.adsManager.destroy();
+    this.systemBarsManager.destroy();
     soundManager.destroy();
   }
 
