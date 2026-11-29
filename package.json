@@ -26,7 +26,7 @@
     "levels:shuffle": "bun run tools/shuffle-levels.ts"
   },
   "dependencies": {
-    "@capacitor-community/admob": "^8.1.0",
+    "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "^8.5.1",
     "@capacitor/core": "^8.5.1",
     "@capacitor/haptics": "^8.0.0",

@@ -15,7 +15,7 @@
   .level-label { font-size: 18px; }
   .target-hint-button { min-height: 36px; padding: 5px 9px; }
   .puzzle-settings-button { min-height: 36px; padding: 5px 9px; }
-  .menu-workspace { gap: 8px; padding: 14px 12px 10px; }
+  .menu-workspace { gap: 8px; padding: 14px 12px 28px; }
   .menu-card { padding: 24px 18px; border-radius: 24px; }
   .menu-mode-wheel { width: min(260px, calc(100vw - 20px)); }
   .menu-points { top: -16px; right: 20px; padding: 8px 12px 7px; font-size: 20px; }

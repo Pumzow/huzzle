@@ -6,6 +6,7 @@ import { Theme } from "../types/gameTypes";
 import { prefersReducedMotion } from "../effects/reducedMotion";
 import { shouldAnimateThemeTransition } from "../utils/deviceCapabilities";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
+import { systemBarsManager } from "./systemBarsManager";
 
 const themeColorProperties = [
   "--ink",
@@ -95,6 +96,7 @@ class ThemeManager {
       onComplete: () => {
         this.clearThemeOverrides(root);
         this.transition = null;
+        systemBarsManager.sync();
       },
     };
     Object.assign(tween, targetColors);
@@ -108,7 +110,7 @@ class ThemeManager {
 
   private apply(): void {
     document.documentElement.dataset.theme = this.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", appConfig.theme.colors[this.theme]);
+    systemBarsManager.sync();
   }
 }
 

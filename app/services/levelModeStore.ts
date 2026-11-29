@@ -3,6 +3,7 @@ import { mainMenuSceneConfig } from "../config/scenes/mainMenuSceneConfig";
 import type { LevelMode } from "../types/levelModeTypes";
 import { offlineLevelStore } from "./offlineLevelStore";
 import { storage as gameStorage } from "./storage";
+import { systemBarsManager } from "../systems/systemBarsManager";
 
 type ModeStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -144,6 +145,7 @@ export class LevelModeStore {
   private applyMode(): void {
     if (typeof document === "undefined") return;
     document.documentElement.dataset.gameMode = this.mode;
+    systemBarsManager.sync();
   }
 }
 

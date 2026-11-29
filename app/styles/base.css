@@ -1,5 +1,7 @@
 :root {
   --ad-banner-height: 0px;
+  --app-safe-area-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --app-safe-area-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   color-scheme: light;
   --font-sans: "DM Sans";
   --font-display: "Fraunces";
@@ -153,10 +155,15 @@ body {
   position: relative;
   z-index: 1;
   display: grid;
-  height: calc(100dvh - var(--ad-banner-height));
+  height: calc(
+    100dvh
+    - var(--ad-banner-height)
+    - var(--app-safe-area-bottom)
+  );
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+  padding-top: var(--app-safe-area-top);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -202,7 +209,7 @@ button { color: inherit; }
 }
 .topbar[hidden] { display: none; }
 .topbar .brand-mark { box-shadow: none; }
-.scene-host { position: relative; min-height: 0; overflow: hidden; }
+.scene-host { position: relative; min-height: 0; grid-row: 2; overflow: hidden; }
 .scene-host > * { height: 100%; min-height: 0; overflow: hidden; }
 
 .brand { display: flex; align-items: center; gap: 12px; }

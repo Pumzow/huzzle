@@ -1,19 +1,27 @@
 .scene-shell {
-  position: relative;
-  width: 100%;
-  min-height: calc(100vh - var(--ad-banner-height));
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
   overflow: hidden;
+}
+
+#root[data-scene="gameIntro"] {
+  height: 100dvh;
+  padding-bottom: var(--app-safe-area-bottom);
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 174, 111, .38), transparent 28rem),
+    radial-gradient(circle at 82% 78%, rgba(185, 214, 199, .24), transparent 30rem),
+    #173f42;
+  background-size: 115% 115%, 120% 120%, auto;
 }
 
 .intro-scene {
   display: grid;
   place-items: center;
   color: #fff8eb;
-  background:
-    radial-gradient(circle at 22% 18%, rgba(255, 174, 111, .38), transparent 28rem),
-    radial-gradient(circle at 82% 78%, rgba(185, 214, 199, .24), transparent 30rem),
-    #173f42;
-  background-size: 115% 115%, 120% 120%, auto;
+  background: transparent;
 }
 .intro-scene::before {
   position: absolute;
@@ -48,7 +56,7 @@
   background: transparent;
   cursor: pointer;
 }
-.intro-continue:focus-visible { outline: 3px solid rgba(255,255,255,.5); outline-offset: -8px; }
+.intro-continue:focus-visible { outline: 3px solid rgba(255,255,255,.5); outline-offset: -12px; }
 .intro-center { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .intro-brand { flex-direction: column; gap: 22px; }
 .intro-brand .brand-mark {

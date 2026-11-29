@@ -134,7 +134,7 @@ export function createSceneMotion(
         y: "-9vh",
         yoyo: true,
       });
-      gsap.to(".intro-scene", {
+      gsap.to(root.closest("#root") ?? ".intro-scene", {
         backgroundPosition: "8% 4%, 92% 88%, 0 0",
         duration: config.ambientDuration / 2,
         ease: "sine.inOut",

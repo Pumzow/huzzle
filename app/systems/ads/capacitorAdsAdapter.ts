@@ -58,6 +58,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
         adSize: BannerAdSize.ADAPTIVE_BANNER,
         isTesting: this.config.testing,
         position: BannerAdPosition.BOTTOM_CENTER,
+        margin: 0,
       });
       // The native view exists now, so hide it while its ad request completes.
       await AdMob.hideBanner();
