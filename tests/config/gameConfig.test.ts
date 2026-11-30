@@ -43,6 +43,10 @@ test("defines usable puzzle visual effects", () => {
 
 test("defines independent music and sound-effect preferences", () => {
   expect(appConfig.soundtrack.storageKey).not.toBe(appConfig.sfx.storageKey);
+  expect(appConfig.soundtrack.volumeStorageKey)
+    .not.toBe(appConfig.sfx.volumeStorageKey);
+  expect(appConfig.soundtrack.initialVolume).toBe(0.75);
+  expect(appConfig.sfx.initialVolume).toBe(0.75);
 });
 
 test("defines a valid event-driven sound graph", () => {

@@ -8,11 +8,15 @@ export const soundManager = new SoundManager<SoundChannel>({
   channels: {
     soundtrack: {
       initiallyMuted: appConfig.soundtrack.initiallyMuted,
+      initialVolume: appConfig.soundtrack.initialVolume,
       storageKey: appConfig.soundtrack.storageKey,
+      volumeStorageKey: appConfig.soundtrack.volumeStorageKey,
     },
     sfx: {
       initiallyMuted: appConfig.sfx.initiallyMuted,
+      initialVolume: appConfig.sfx.initialVolume,
       storageKey: appConfig.sfx.storageKey,
+      volumeStorageKey: appConfig.sfx.volumeStorageKey,
     },
   },
   storage: storage.local,

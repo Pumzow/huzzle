@@ -63,11 +63,15 @@ export const appConfig = {
   },
   soundtrack: {
     initiallyMuted: false,
+    initialVolume: 0.75,
     storageKey: "huzzle-music-muted",
+    volumeStorageKey: "huzzle-music-volume",
   },
   sfx: {
     initiallyMuted: false,
+    initialVolume: 0.75,
     storageKey: "huzzle-sfx-muted",
+    volumeStorageKey: "huzzle-sfx-volume",
   },
   haptics: {
     initiallyEnabled: true,

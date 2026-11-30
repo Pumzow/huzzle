@@ -26,10 +26,34 @@ function hapticsIcon(enabled: boolean): string {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7.5v9M15 7.5v9M5.5 10v4M18.5 10v4"/>${enabled ? '<path d="M2.5 11v2M21.5 11v2"/>' : '<path d="m3 3 18 18"/>'}</svg>`;
 }
 
+type AudioControl = {
+  channel: SoundChannel;
+  label: string;
+  control: HTMLElement;
+  input: HTMLInputElement;
+  content: HTMLElement;
+};
+
+type VolumePointer = AudioControl & {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  dragging: boolean;
+  holdTimer: ReturnType<typeof globalThis.setTimeout>;
+};
+
 export function preferencesControlsMarkup(): string {
   return `<div class="settings-preferences" aria-label="Game preferences">
-    <button class="preference-row music-toggle" type="button"></button>
-    <button class="preference-row sfx-toggle" type="button"></button>
+    <label class="preference-row preference-volume music-toggle">
+      <input class="preference-volume-input music-volume" type="range" min="0" max="100" step="1" aria-label="Soundtrack volume">
+      <span class="preference-volume-fill" aria-hidden="true"></span>
+      <span class="preference-volume-content"></span>
+    </label>
+    <label class="preference-row preference-volume sfx-toggle">
+      <input class="preference-volume-input sfx-volume" type="range" min="0" max="100" step="1" aria-label="Sound effects volume">
+      <span class="preference-volume-fill" aria-hidden="true"></span>
+      <span class="preference-volume-content"></span>
+    </label>
     <button class="preference-row theme-toggle" type="button"></button>
     <button class="preference-row haptics-toggle" type="button"></button>
   </div>`;
@@ -37,23 +61,44 @@ export function preferencesControlsMarkup(): string {
 
 export class PreferencesControls {
   private theme = themeManager.current;
-  private musicMuted: boolean;
-  private sfxMuted: boolean;
+  private musicVolume: number;
+  private sfxVolume: number;
   private hapticsEnabled = hapticController.isEnabled();
-  private readonly musicButton: HTMLButtonElement;
-  private readonly sfxButton: HTMLButtonElement;
+  private readonly musicControl: HTMLElement;
+  private readonly sfxControl: HTMLElement;
+  private readonly musicInput: HTMLInputElement;
+  private readonly sfxInput: HTMLInputElement;
+  private readonly musicContent: HTMLElement;
+  private readonly sfxContent: HTMLElement;
   private readonly hapticsButton: HTMLButtonElement;
   private readonly themeButton: HTMLButtonElement;
+  private volumePointer: VolumePointer | null = null;
 
   constructor(root: ParentNode) {
-    this.musicMuted = soundManager.isMuted("soundtrack");
-    this.sfxMuted = soundManager.isMuted("sfx");
-    this.musicButton = requiredElement(root, ".music-toggle");
-    this.sfxButton = requiredElement(root, ".sfx-toggle");
+    this.musicVolume = this.channelVolume("soundtrack");
+    this.sfxVolume = this.channelVolume("sfx");
+    this.musicControl = requiredElement(root, ".music-toggle");
+    this.sfxControl = requiredElement(root, ".sfx-toggle");
+    this.musicInput = requiredElement(root, ".music-volume");
+    this.sfxInput = requiredElement(root, ".sfx-volume");
+    this.musicContent = requiredElement(this.musicControl, ".preference-volume-content");
+    this.sfxContent = requiredElement(this.sfxControl, ".preference-volume-content");
     this.hapticsButton = requiredElement(root, ".haptics-toggle");
     this.themeButton = requiredElement(root, ".theme-toggle");
-    this.musicButton.addEventListener("click", this.toggleMusic);
-    this.sfxButton.addEventListener("click", this.toggleSfx);
+    this.musicInput.addEventListener("input", this.changeMusicVolume);
+    this.sfxInput.addEventListener("input", this.changeSfxVolume);
+    this.musicInput.addEventListener("pointerdown", this.startMusicVolume);
+    this.sfxInput.addEventListener("pointerdown", this.startSfxVolume);
+    this.musicInput.addEventListener("pointermove", this.moveVolumePointer);
+    this.sfxInput.addEventListener("pointermove", this.moveVolumePointer);
+    this.musicInput.addEventListener("pointerup", this.finishVolumePointer);
+    this.sfxInput.addEventListener("pointerup", this.finishVolumePointer);
+    this.musicInput.addEventListener("pointercancel", this.cancelVolumePointer);
+    this.sfxInput.addEventListener("pointercancel", this.cancelVolumePointer);
+    this.musicInput.addEventListener("click", this.preventVolumeClick);
+    this.sfxInput.addEventListener("click", this.preventVolumeClick);
+    this.musicInput.addEventListener("keydown", this.toggleMusicWithKeyboard);
+    this.sfxInput.addEventListener("keydown", this.toggleSfxWithKeyboard);
     this.hapticsButton.addEventListener("click", this.toggleHaptics);
     this.themeButton.addEventListener("click", this.toggleTheme);
     this.render();
@@ -61,27 +106,112 @@ export class PreferencesControls {
 
   refresh(): void {
     this.theme = themeManager.current;
-    this.musicMuted = soundManager.isMuted("soundtrack");
-    this.sfxMuted = soundManager.isMuted("sfx");
+    this.musicVolume = this.channelVolume("soundtrack");
+    this.sfxVolume = this.channelVolume("sfx");
     this.hapticsEnabled = hapticController.isEnabled();
     this.render();
   }
 
   destroy(): void {
-    this.musicButton.removeEventListener("click", this.toggleMusic);
-    this.sfxButton.removeEventListener("click", this.toggleSfx);
+    this.musicInput.removeEventListener("input", this.changeMusicVolume);
+    this.sfxInput.removeEventListener("input", this.changeSfxVolume);
+    this.musicInput.removeEventListener("pointerdown", this.startMusicVolume);
+    this.sfxInput.removeEventListener("pointerdown", this.startSfxVolume);
+    this.musicInput.removeEventListener("pointermove", this.moveVolumePointer);
+    this.sfxInput.removeEventListener("pointermove", this.moveVolumePointer);
+    this.musicInput.removeEventListener("pointerup", this.finishVolumePointer);
+    this.sfxInput.removeEventListener("pointerup", this.finishVolumePointer);
+    this.musicInput.removeEventListener("pointercancel", this.cancelVolumePointer);
+    this.sfxInput.removeEventListener("pointercancel", this.cancelVolumePointer);
+    this.musicInput.removeEventListener("click", this.preventVolumeClick);
+    this.sfxInput.removeEventListener("click", this.preventVolumeClick);
+    this.musicInput.removeEventListener("keydown", this.toggleMusicWithKeyboard);
+    this.sfxInput.removeEventListener("keydown", this.toggleSfxWithKeyboard);
+    this.clearVolumePointer();
     this.hapticsButton.removeEventListener("click", this.toggleHaptics);
     this.themeButton.removeEventListener("click", this.toggleTheme);
   }
 
-  private toggleMusic = () => {
-    this.musicMuted = soundManager.toggleMuted("soundtrack");
-    this.renderAudioButton(this.musicButton, "soundtrack", "Soundtrack", this.musicMuted);
+  private changeMusicVolume = () => {
+    if (this.ignoreNativePointerInput(this.musicInput, this.musicVolume)) return;
+    this.musicVolume = this.applyVolume("soundtrack", this.musicInput);
+    this.renderAudioControl(
+      this.musicControl,
+      this.musicInput,
+      this.musicContent,
+      "soundtrack",
+      "Soundtrack",
+      this.musicVolume,
+    );
   };
 
-  private toggleSfx = () => {
-    this.sfxMuted = soundManager.toggleMuted("sfx");
-    this.renderAudioButton(this.sfxButton, "sfx", "Sound effects", this.sfxMuted);
+  private changeSfxVolume = () => {
+    if (this.ignoreNativePointerInput(this.sfxInput, this.sfxVolume)) return;
+    this.sfxVolume = this.applyVolume("sfx", this.sfxInput);
+    this.renderAudioControl(
+      this.sfxControl,
+      this.sfxInput,
+      this.sfxContent,
+      "sfx",
+      "Sound effects",
+      this.sfxVolume,
+    );
+  };
+
+  private startMusicVolume = (event: PointerEvent) => {
+    this.startVolumePointer(event, this.musicAudioControl());
+  };
+
+  private startSfxVolume = (event: PointerEvent) => {
+    this.startVolumePointer(event, this.sfxAudioControl());
+  };
+
+  private moveVolumePointer = (event: PointerEvent) => {
+    const pointer = this.volumePointer;
+    if (!pointer || pointer.pointerId !== event.pointerId) return;
+    if (!pointer.dragging) {
+      const distance = Math.hypot(
+        event.clientX - pointer.startX,
+        event.clientY - pointer.startY,
+      );
+      if (distance < 6) return;
+      pointer.dragging = true;
+      globalThis.clearTimeout(pointer.holdTimer);
+    }
+    this.setVolumeFromPointer(pointer, event.clientX);
+  };
+
+  private finishVolumePointer = (event: PointerEvent) => {
+    const pointer = this.volumePointer;
+    if (!pointer || pointer.pointerId !== event.pointerId) return;
+    globalThis.clearTimeout(pointer.holdTimer);
+    if (pointer.dragging) {
+      this.setVolumeFromPointer(pointer, event.clientX);
+    } else {
+      this.toggleAudio(pointer);
+    }
+    this.volumePointer = null;
+  };
+
+  private cancelVolumePointer = () => {
+    this.clearVolumePointer();
+    this.render();
+  };
+
+  private preventVolumeClick = (event: MouseEvent) => {
+    event.preventDefault();
+  };
+
+  private toggleMusicWithKeyboard = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    this.toggleAudio(this.musicAudioControl());
+  };
+
+  private toggleSfxWithKeyboard = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    this.toggleAudio(this.sfxAudioControl());
   };
 
   private toggleHaptics = () => {
@@ -98,22 +228,143 @@ export class PreferencesControls {
   };
 
   private render(): void {
-    this.renderAudioButton(this.musicButton, "soundtrack", "Soundtrack", this.musicMuted);
-    this.renderAudioButton(this.sfxButton, "sfx", "Sound effects", this.sfxMuted);
+    this.renderAudioControl(this.musicControl, this.musicInput, this.musicContent, "soundtrack", "Soundtrack", this.musicVolume);
+    this.renderAudioControl(this.sfxControl, this.sfxInput, this.sfxContent, "sfx", "Sound effects", this.sfxVolume);
     this.renderThemeButton();
     this.hapticsButton.hidden = !hapticController.isAvailable();
     this.renderHapticsButton();
   }
 
-  private renderAudioButton(
-    button: HTMLButtonElement,
+  private renderAudioControl(
+    control: HTMLElement,
+    input: HTMLInputElement,
+    content: HTMLElement,
     channel: SoundChannel,
     label: string,
-    muted: boolean,
+    volume: number,
   ): void {
-    button.setAttribute("aria-label", `${muted ? "Enable" : "Disable"} ${label.toLowerCase()}`);
-    button.setAttribute("aria-pressed", String(!muted));
-    button.innerHTML = `${audioIcon(channel, muted)}<strong>${label}</strong><small>${muted ? "Off" : "On"}</small>`;
+    const percentage = Math.round(volume * 100);
+    const muted = percentage === 0;
+    control.style.setProperty("--preference-volume", `${percentage}%`);
+    control.classList.toggle("is-muted", muted);
+    input.value = String(percentage);
+    input.setAttribute("aria-valuetext", muted ? "Muted" : `${percentage}%`);
+    content.innerHTML = `${audioIcon(channel, muted)}<strong>${label}</strong><small>${percentage}%</small>`;
+  }
+
+  private channelVolume(channel: SoundChannel): number {
+    return soundManager.isMuted(channel) ? 0 : soundManager.getVolume(channel);
+  }
+
+  private applyVolume(channel: SoundChannel, input: HTMLInputElement): number {
+    const volume = Number(input.value) / 100;
+    const muted = volume === 0;
+    if (!muted) soundManager.setVolume(channel, volume);
+    if (soundManager.isMuted(channel) !== muted) {
+      soundManager.setMuted(channel, muted);
+    }
+    return volume;
+  }
+
+  private startVolumePointer(
+    event: PointerEvent,
+    control: AudioControl,
+  ): void {
+    this.clearVolumePointer();
+    control.input.focus({ preventScroll: true });
+    control.input.setPointerCapture(event.pointerId);
+    let pointer!: VolumePointer;
+    const holdTimer = globalThis.setTimeout(() => {
+      if (this.volumePointer !== pointer) return;
+      pointer.dragging = true;
+      this.setVolumeFromPointer(pointer, pointer.startX);
+    }, 220);
+    pointer = {
+      ...control,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      holdTimer,
+    };
+    this.volumePointer = pointer;
+  }
+
+  private setVolumeFromPointer(
+    control: AudioControl,
+    clientX: number,
+  ): void {
+    const bounds = control.control.getBoundingClientRect();
+    const percentage = Math.round(
+      Math.min(1, Math.max(0, (clientX - bounds.left) / bounds.width)) * 100,
+    );
+    control.input.value = String(percentage);
+    const volume = this.applyVolume(control.channel, control.input);
+    this.setChannelVolume(control.channel, volume);
+    this.renderAudioControl(
+      control.control,
+      control.input,
+      control.content,
+      control.channel,
+      control.label,
+      volume,
+    );
+  }
+
+  private toggleAudio(control: AudioControl): void {
+    const muted = soundManager.isMuted(control.channel);
+    soundManager.setMuted(control.channel, !muted);
+    const volume = muted ? soundManager.getVolume(control.channel) : 0;
+    this.setChannelVolume(control.channel, volume);
+    this.renderAudioControl(
+      control.control,
+      control.input,
+      control.content,
+      control.channel,
+      control.label,
+      volume,
+    );
+  }
+
+  private setChannelVolume(channel: SoundChannel, volume: number): void {
+    if (channel === "soundtrack") this.musicVolume = volume;
+    else this.sfxVolume = volume;
+  }
+
+  private ignoreNativePointerInput(
+    input: HTMLInputElement,
+    currentVolume: number,
+  ): boolean {
+    const pointer = this.volumePointer;
+    if (!pointer || pointer.input !== input || pointer.dragging) return false;
+    input.value = String(Math.round(currentVolume * 100));
+    return true;
+  }
+
+  private clearVolumePointer(): void {
+    if (!this.volumePointer) return;
+    globalThis.clearTimeout(this.volumePointer.holdTimer);
+    this.volumePointer = null;
+  }
+
+  private musicAudioControl(): AudioControl {
+    return {
+      channel: "soundtrack",
+      label: "Soundtrack",
+      control: this.musicControl,
+      input: this.musicInput,
+      content: this.musicContent,
+    };
+  }
+
+  private sfxAudioControl(): AudioControl {
+    return {
+      channel: "sfx",
+      label: "Sound effects",
+      control: this.sfxControl,
+      input: this.sfxInput,
+      content: this.sfxContent,
+    };
   }
 
   private renderThemeButton(): void {
