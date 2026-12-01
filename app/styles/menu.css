@@ -488,6 +488,17 @@
   outline: 3px solid rgba(239,106,59,.35);
   outline-offset: 2px;
 }
-.preference-volume.is-muted .preference-volume-fill { width: 0; }
+.preference-volume.is-muted {
+  background: var(--tinted-surface);
+}
+.preference-volume.is-muted .preference-volume-fill {
+  background:
+    repeating-linear-gradient(
+      -55deg,
+      transparent 0 8px,
+      color-mix(in srgb, var(--orange) 18%, transparent) 8px 14px
+    ),
+    color-mix(in srgb, var(--orange) 13%, var(--tinted-surface));
+}
 
 .eyebrow { margin: 0; color: var(--orange-dark); font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }

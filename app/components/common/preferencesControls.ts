@@ -243,13 +243,14 @@ export class PreferencesControls {
     label: string,
     volume: number,
   ): void {
-    const percentage = Math.round(volume * 100);
-    const muted = percentage === 0;
+    const muted = soundManager.isMuted(channel);
+    const displayedVolume = muted ? soundManager.getVolume(channel) : volume;
+    const percentage = Math.round(displayedVolume * 100);
     control.style.setProperty("--preference-volume", `${percentage}%`);
     control.classList.toggle("is-muted", muted);
     input.value = String(percentage);
     input.setAttribute("aria-valuetext", muted ? "Muted" : `${percentage}%`);
-    content.innerHTML = `${audioIcon(channel, muted)}<strong>${label}</strong><small>${percentage}%</small>`;
+    content.innerHTML = `${audioIcon(channel, muted)}<strong>${label}</strong><small>${muted ? "Off" : `${percentage}%`}</small>`;
   }
 
   private channelVolume(channel: SoundChannel): number {
@@ -273,13 +274,13 @@ export class PreferencesControls {
     this.clearVolumePointer();
     control.input.focus({ preventScroll: true });
     control.input.setPointerCapture(event.pointerId);
-    let pointer!: VolumePointer;
     const holdTimer = globalThis.setTimeout(() => {
-      if (this.volumePointer !== pointer) return;
-      pointer.dragging = true;
-      this.setVolumeFromPointer(pointer, pointer.startX);
+      const activePointer = this.volumePointer;
+      if (!activePointer || activePointer.pointerId !== event.pointerId) return;
+      activePointer.dragging = true;
+      this.setVolumeFromPointer(activePointer, activePointer.startX);
     }, 220);
-    pointer = {
+    const pointer: VolumePointer = {
       ...control,
       pointerId: event.pointerId,
       startX: event.clientX,
