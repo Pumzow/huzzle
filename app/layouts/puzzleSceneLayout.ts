@@ -9,6 +9,8 @@ import {
   closeAnimatedDialog,
   showAnimatedDialog,
 } from "../effects/dialogEffects";
+import { eventsManager } from "@pumzow/game-engine";
+import { eventDefinitions } from "../events/gameEventDefinitions";
 import type { GridSize, TileShapeTypes } from "../types/gameTypes";
 import type { PuzzleSceneConfig } from "../types/puzzleSceneTypes";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
@@ -73,6 +75,7 @@ export class PuzzleSceneLayout {
     this.settingsButton?.addEventListener("click", this.openSettings);
     this.settingsCloseButton?.addEventListener("click", this.closeSettings);
     this.settingsDialog?.addEventListener("click", this.closeFromBackdrop);
+    this.settingsDialog?.addEventListener("close", this.handleSettingsClosed);
     this.resizeObserver = new ResizeObserver(this.schedulePuzzleLayout);
     this.resizeObserver.observe(this.workspace);
     this.updateBoardLayout(tileShape, gridSize);
@@ -111,6 +114,7 @@ export class PuzzleSceneLayout {
     this.settingsButton?.removeEventListener("click", this.openSettings);
     this.settingsCloseButton?.removeEventListener("click", this.closeSettings);
     this.settingsDialog?.removeEventListener("click", this.closeFromBackdrop);
+    this.settingsDialog?.removeEventListener("close", this.handleSettingsClosed);
   }
 
   private readonly layoutPuzzleColumn = (): void => {
@@ -147,7 +151,11 @@ export class PuzzleSceneLayout {
   };
 
   private readonly openSettings = (): void => {
-    if (this.settingsDialog) showAnimatedDialog(this.settingsDialog);
+    if (!this.settingsDialog || this.settingsDialog.open) return;
+    showAnimatedDialog(this.settingsDialog);
+    eventsManager.emit(eventDefinitions.PuzzleSettingsVisibilityChanged, {
+      isOpen: true,
+    });
   };
 
   private readonly closeSettings = (): void => {
@@ -156,6 +164,12 @@ export class PuzzleSceneLayout {
 
   private readonly closeFromBackdrop = (event: MouseEvent): void => {
     if (event.target === this.settingsDialog) this.closeSettings();
+  };
+
+  private readonly handleSettingsClosed = (): void => {
+    eventsManager.emit(eventDefinitions.PuzzleSettingsVisibilityChanged, {
+      isOpen: false,
+    });
   };
 
   private markup(currentLevelId: number | undefined): string {

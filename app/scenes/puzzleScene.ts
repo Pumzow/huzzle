@@ -99,6 +99,12 @@ export class PuzzleScene extends BaseScene {
   };
   private readonly handleAdStarted = () => this.timer.pause();
   private readonly handleAdFinished = () => this.timer.resume();
+  private readonly handlePuzzleSettingsVisibilityChanged = ({
+    isOpen,
+  }: { isOpen: boolean }) => {
+    if (isOpen) this.timer.pause();
+    else this.timer.resume();
+  };
   private readonly levels: PuzzleLevelController | null;
   readonly ready: Promise<void>;
   private resolveReady: () => void = () => undefined;
@@ -117,6 +123,10 @@ export class PuzzleScene extends BaseScene {
     this.timer.addEventListener("change", this.handleTimerChange);
     eventsManager.on(AdsEventDefinitions.AdStarted, this.handleAdStarted);
     eventsManager.on(AdsEventDefinitions.AdFinished, this.handleAdFinished);
+    eventsManager.on(
+      eventDefinitions.PuzzleSettingsVisibilityChanged,
+      this.handlePuzzleSettingsVisibilityChanged,
+    );
     this.config = config;
     this.levels = this.config.levels
       ? new PuzzleLevelController(this.config.levels)
@@ -744,6 +754,10 @@ export class PuzzleScene extends BaseScene {
     window.removeEventListener("pagehide", this.handlePageHide);
     eventsManager.off(AdsEventDefinitions.AdStarted, this.handleAdStarted);
     eventsManager.off(AdsEventDefinitions.AdFinished, this.handleAdFinished);
+    eventsManager.off(
+      eventDefinitions.PuzzleSettingsVisibilityChanged,
+      this.handlePuzzleSettingsVisibilityChanged,
+    );
     this.timer.removeEventListener("change", this.handleTimerChange);
     this.timer.destroy();
     this.hud?.destroy();

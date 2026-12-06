@@ -10,6 +10,7 @@ export const eventDefinitions = {
   BangUpEnd: { name: "effect:bang-up-end" },
   TilePickedUp: { name: "puzzle:tile-picked-up" },
   TilePlaced: { name: "puzzle:tile-placed" },
+  PuzzleSettingsVisibilityChanged: { name: "puzzle:settings-visibility-changed" },
   TilesCombined: { name: "puzzle:tiles-combined" },
   CompletionStarShown: { name: "puzzle:completion-star-shown" },
   LevelCompleted: { name: "puzzle:level-completed" },
