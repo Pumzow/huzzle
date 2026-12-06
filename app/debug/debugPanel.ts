@@ -3,7 +3,6 @@ import { gameConfig } from "../config/gameConfig";
 import { levelProgressStore } from "../services/levelProgressStore";
 import { offlineLevelStore } from "../services/offlineLevelStore";
 import { storage } from "../services/storage";
-import type { AdsManager } from "../systems/ads/adsManager";
 import { soundManager } from "../systems/soundManager";
 import type { HuzzleAudioBackend } from "../systems/huzzleAudioBackend";
 import type { DebugSceneTarget } from "../types/debugTypes";
@@ -71,7 +70,6 @@ export class DebugPanel {
   private suppressTriggerClick = false;
 
   constructor(
-    private readonly ads: AdsManager,
     private readonly audioBackend: HuzzleAudioBackend,
   ) {
     this.root.className = "debug-tools";
@@ -401,7 +399,7 @@ export class DebugPanel {
 
   private toggleDeviceProfile = () => {
     const profile = this.deviceProfileSelect.value as DeviceProfile;
-    this.ads.setDebugDeviceProfile(profile);
+    deviceCapabilities.setDebugProfile(profile);
     this.scene?.onDebugDeviceProfileChanged?.(profile);
     this.message.textContent = `${this.deviceProfileSelect.selectedOptions[0]?.textContent ?? "Device profile"} enabled for this session.`;
   };

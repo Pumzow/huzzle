@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import {
+  eventsManager,
   toCssSeconds,
   toMilliseconds,
   toSeconds,
@@ -7,12 +8,9 @@ import {
 } from "@pumzow/game-engine";
 
 import { bangUp } from "../../app/effects/bangUp";
-import {
-  eventDefinitions,
-  gameEvents,
-} from "../../app/events/gameEvents";
+import { eventDefinitions } from "../../app/events/gameEventDefinitions";
 
-beforeEach(() => gameEvents.clear());
+beforeEach(() => eventsManager.clear());
 
 test("converts time at browser API boundaries", () => {
   expect(toMilliseconds(1.25)).toBe(1250);
@@ -52,10 +50,10 @@ test("bangUp counts from the starting value to the ending value", () => {
 test("bangUp emits start and end events around counting", () => {
   const startedSources: string[] = [];
   const endedSources: string[] = [];
-  const unsubscribe = gameEvents.on(eventDefinitions.BangUpStart, ({ source }) => {
+  const unsubscribe = eventsManager.on(eventDefinitions.BangUpStart, ({ source }) => {
     startedSources.push(source);
   });
-  const unsubscribeEnded = gameEvents.on(eventDefinitions.BangUpEnd, ({ source }) => {
+  const unsubscribeEnded = eventsManager.on(eventDefinitions.BangUpEnd, ({ source }) => {
     endedSources.push(source);
   });
   const timeline = bangUp({

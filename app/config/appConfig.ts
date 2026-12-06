@@ -9,8 +9,7 @@ const googleTestAds = {
 };
 
 const adsTesting = import.meta.env.VITE_ADS_TESTING !== "false";
-const configuredBannerId =
-  import.meta.env.VITE_ADMOB_ANDROID_BANNER_ID?.trim();
+const configuredBannerId = import.meta.env.VITE_ADMOB_ANDROID_BANNER_ID?.trim();
 const configuredInterstitialId =
   import.meta.env.VITE_ADMOB_ANDROID_INTERSTITIAL_ID?.trim();
 const configuredRewardedId =
@@ -23,8 +22,7 @@ function positiveInteger(value: string | undefined, fallback: number): number {
 
 export const appConfig = {
   debug: {
-    enabled:
-      import.meta.env.DEV || import.meta.env.VITE_DEBUG_TOOLS === "true",
+    enabled: import.meta.env.DEV || import.meta.env.VITE_DEBUG_TOOLS === "true",
   },
   levels: {
     manifestUrl: import.meta.env.VITE_HUZZLE_LEVELS_URL?.trim() ?? "",
@@ -32,8 +30,7 @@ export const appConfig = {
     offlineProgressStorageKey: "huzzle-offline-level-progress",
     modeStorageKey: "huzzle-level-mode",
     howToPlaySeenStorageKey: "huzzle-how-to-play-seen",
-    challengeUnlockNoticeSeenStorageKey:
-      "huzzle-challenge-unlock-notice-seen",
+    challengeUnlockNoticeSeenStorageKey: "huzzle-challenge-unlock-notice-seen",
   },
   platform: {
     apiBaseUrl: (import.meta.env.VITE_DRYGON_API_URL ?? "").replace(/\/$/, ""),
@@ -55,10 +52,19 @@ export const appConfig = {
       testing: adsTesting,
     },
     interstitial: {
-      everyCompletedLevels: positiveInteger(
-        import.meta.env.VITE_AD_INTERSTITIAL_EVERY_LEVELS,
-        2
-      ),
+      casual: {
+        everyCompletedLevels: positiveInteger(
+          import.meta.env.VITE_AD_INTERSTITIAL_CASUAL_EVERY_LEVELS,
+          3
+        ),
+      },
+      challenge: {
+        everyCompletedLevels: positiveInteger(
+          import.meta.env.VITE_AD_INTERSTITIAL_CHALLENGE_EVERY_LEVELS ??
+            import.meta.env.VITE_AD_INTERSTITIAL_EVERY_LEVELS,
+          2
+        ),
+      },
     },
   },
   soundtrack: {

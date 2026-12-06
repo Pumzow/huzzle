@@ -1,29 +1,32 @@
 import { gsap } from "gsap";
-import { wait } from "@pumzow/game-engine";
+import { AdsEventDefinitions, eventsManager, wait } from "@pumzow/game-engine";
 import { brandMarkup } from "../components/common/brand";
 import { gameIntroSceneConfig } from "../config/scenes/gameIntroSceneConfig";
 import type { SceneNavigator } from "../types/sceneTypes";
 import { prefersReducedMotion } from "../effects/reducedMotion";
 import { createSceneMotion } from "../effects/sceneEffects";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
-import { eventDefinitions, gameEvents } from "../events/gameEvents";
+import { eventDefinitions } from "../events/gameEventDefinitions";
+import { BaseScene } from "./baseScene";
 
-export class GameIntroScene {
-  static readonly sceneConfig = gameIntroSceneConfig;
-
+export class GameIntroScene extends BaseScene {
   private completed = false;
   private interactiveReady = false;
   private destroyed = false;
+  private resolveAdsInitializationFinished: () => void = () => undefined;
+  private readonly adsInitializationFinished = new Promise<void>((resolve) => {
+    this.resolveAdsInitializationFinished = resolve;
+  });
   private readonly continueButton: HTMLButtonElement;
   private readonly promptElement: HTMLElement;
   private readonly motion: ReturnType<typeof createSceneMotion>;
   private loadingTween: gsap.core.Tween | null = null;
 
   constructor(
-    private readonly root: HTMLElement,
-    private readonly navigator: SceneNavigator,
-    private readonly preparation: Promise<void>,
+    root: HTMLElement,
+    navigator: SceneNavigator,
   ) {
+    super(root, navigator, gameIntroSceneConfig);
     const usesTouch = deviceCapabilities.isTouchDevice();
     const prompt = usesTouch ? gameIntroSceneConfig.touchPrompt : gameIntroSceneConfig.pointerPrompt;
     root.innerHTML = `<main class="scene-shell intro-scene" aria-label="Huzzle introduction">
@@ -55,13 +58,21 @@ export class GameIntroScene {
     }
     this.continueButton.addEventListener("click", this.finish);
     document.addEventListener("keydown", this.handleKeyDown);
+    eventsManager.on(
+      AdsEventDefinitions.InitializationFinished,
+      this.handleAdsInitializationFinished,
+    );
     void this.prepare(prompt);
   }
+
+  private handleAdsInitializationFinished = () => {
+    this.resolveAdsInitializationFinished();
+  };
 
   private async prepare(prompt: string): Promise<void> {
     await Promise.all([
       Promise.race([
-        this.preparation,
+        this.adsInitializationFinished,
         wait(gameIntroSceneConfig.maximumAdsWait),
       ]),
       wait(gameIntroSceneConfig.minimumLoading),
@@ -87,16 +98,20 @@ export class GameIntroScene {
   private finish = () => {
     if (!this.interactiveReady || this.completed) return;
     this.completed = true;
-    gameEvents.emit(eventDefinitions.GameEntered, { source: "intro" });
+    eventsManager.emit(eventDefinitions.GameEntered, { source: "intro" });
     this.navigator.navigate("mainMenu");
   };
 
-  destroy(): void {
+  protected override onDestroy(): void {
     this.destroyed = true;
     this.loadingTween?.kill();
     this.motion.revert();
     this.continueButton.removeEventListener("click", this.finish);
     document.removeEventListener("keydown", this.handleKeyDown);
+    eventsManager.off(
+      AdsEventDefinitions.InitializationFinished,
+      this.handleAdsInitializationFinished,
+    );
     this.root.replaceChildren();
   }
 }

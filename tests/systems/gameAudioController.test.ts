@@ -3,11 +3,9 @@ import type {
   AudioBackend,
   SoundPlayback,
 } from "@soundtool/engine";
+import { eventsManager } from "@pumzow/game-engine";
 import { GameAudioController } from "../../app/systems/gameAudioController";
-import {
-  eventDefinitions,
-  gameEvents,
-} from "../../app/events/gameEvents";
+import { eventDefinitions } from "../../app/events/gameEventDefinitions";
 
 class FakeAudioBackend implements AudioBackend {
   readonly played: SoundPlayback[] = [];
@@ -34,7 +32,7 @@ async function flushSoundGraph(): Promise<void> {
 }
 
 describe("GameAudioController", () => {
-  beforeEach(() => gameEvents.clear());
+  beforeEach(() => eventsManager.clear());
 
   test("routes Huzzle events through the exported sound graph", async () => {
     const backend = new FakeAudioBackend();
@@ -43,23 +41,23 @@ describe("GameAudioController", () => {
       resolveSource: (source) => `/assets/${source}`,
     });
 
-    gameEvents.emit(eventDefinitions.GameEntered);
-    gameEvents.emit(eventDefinitions.MainMenuEntered);
-    gameEvents.emit(eventDefinitions.PuzzleEntered);
-    gameEvents.emit(eventDefinitions.StartGame);
-    gameEvents.emit(eventDefinitions.TilePlaced);
-    gameEvents.emit(eventDefinitions.TilesCombined, { connectedTileCount: 2 });
-    gameEvents.emit(eventDefinitions.TilesCombined, { connectedTileCount: 4 });
-    gameEvents.emit(eventDefinitions.LevelCompleted, {
+    eventsManager.emit(eventDefinitions.GameEntered);
+    eventsManager.emit(eventDefinitions.MainMenuEntered);
+    eventsManager.emit(eventDefinitions.PuzzleEntered);
+    eventsManager.emit(eventDefinitions.StartGame);
+    eventsManager.emit(eventDefinitions.TilePlaced);
+    eventsManager.emit(eventDefinitions.TilesCombined, { connectedTileCount: 2 });
+    eventsManager.emit(eventDefinitions.TilesCombined, { connectedTileCount: 4 });
+    eventsManager.emit(eventDefinitions.LevelCompleted, {
       levelId: 1,
       offline: false,
       stars: 3,
       perfect: true,
     });
-    gameEvents.emit(eventDefinitions.CompletionStarShown, { starNumber: 1 });
-    gameEvents.emit(eventDefinitions.BangUpStart, { source: "completion-points" });
-    gameEvents.emit(eventDefinitions.BangUpEnd, { source: "completion-points" });
-    gameEvents.emit(eventDefinitions.NextButton);
+    eventsManager.emit(eventDefinitions.CompletionStarShown, { starNumber: 1 });
+    eventsManager.emit(eventDefinitions.BangUpStart, { source: "completion-points" });
+    eventsManager.emit(eventDefinitions.BangUpEnd, { source: "completion-points" });
+    eventsManager.emit(eventDefinitions.NextButton);
     await flushSoundGraph();
 
     expect(backend.played.map(({ soundId }) => soundId).sort()).toEqual([
@@ -105,8 +103,8 @@ describe("GameAudioController", () => {
     const backend = new FakeAudioBackend();
     const audio = new GameAudioController({ backend });
 
-    gameEvents.emit(eventDefinitions.TilePickedUp);
-    gameEvents.emit(eventDefinitions.AdStarted);
+    eventsManager.emit(eventDefinitions.TilePickedUp);
+    eventsManager.emit({ name: "test:unrelated" });
     await flushSoundGraph();
 
     expect(backend.played).toEqual([]);
@@ -119,7 +117,7 @@ describe("GameAudioController", () => {
     const audio = new GameAudioController({ backend });
 
     audio.destroy();
-    gameEvents.emit(eventDefinitions.TilePlaced);
+    eventsManager.emit(eventDefinitions.TilePlaced);
     await flushSoundGraph();
 
     expect(backend.played).toHaveLength(0);

@@ -1,4 +1,8 @@
 import type { SceneNavigator } from "../types/sceneTypes";
+import {
+  eventsManager,
+  NetworkEventDefinitions,
+} from "@pumzow/game-engine";
 import { AccountPanel, accountPanelMarkup } from "../components/panels/accountPanel";
 import {
   AchievementsPanel,
@@ -27,10 +31,11 @@ import type { LoadedLevel } from "../types/levelTypes";
 import type { PlayerProgress } from "../types/progressTypes";
 import { animateMenuPoints, createSceneMotion } from "../effects/sceneEffects";
 import { requiredElement } from "../utils/dom";
-import { eventDefinitions, gameEvents } from "../events/gameEvents";
+import { eventDefinitions } from "../events/gameEventDefinitions";
 import type { LevelMode } from "../types/levelModeTypes";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
 import { modeFromSwipe } from "../utils/modeSelector";
+import { BaseScene } from "./baseScene";
 
 export function mainMenuMarkup(): string {
   return `<main class="shell menu-scene">
@@ -58,9 +63,7 @@ export function mainMenuMarkup(): string {
     </main>`;
 }
 
-export class MainMenuScene {
-  static readonly sceneConfig = mainMenuSceneConfig;
-
+export class MainMenuScene extends BaseScene {
   private readonly playButton: HTMLButtonElement;
   private readonly customInput: HTMLInputElement;
   private readonly accountPanel: AccountPanel;
@@ -88,9 +91,10 @@ export class MainMenuScene {
   private swipeStartY = 0;
 
   constructor(
-    private readonly root: HTMLElement,
-    private readonly navigator: SceneNavigator
+    root: HTMLElement,
+    navigator: SceneNavigator
   ) {
+    super(root, navigator, mainMenuSceneConfig);
     root.innerHTML = mainMenuMarkup();
 
     this.playButton = requiredElement<HTMLButtonElement>(root, ".menu-play");
@@ -137,8 +141,10 @@ export class MainMenuScene {
     this.sceneElement.addEventListener("pointerdown", this.handleSwipeStart);
     this.sceneElement.addEventListener("pointerup", this.handleSwipeEnd);
     this.sceneElement.addEventListener("pointercancel", this.cancelSwipe);
-    window.addEventListener("online", this.handleConnectivityChange);
-    window.addEventListener("offline", this.handleConnectivityChange);
+    eventsManager.on(
+      NetworkEventDefinitions.StatusChanged,
+      this.handleConnectivityChange,
+    );
     this.renderMode();
     this.menuPreparation = this.prepareMenu();
     requestAnimationFrame(this.showInitialPanel);
@@ -150,7 +156,7 @@ export class MainMenuScene {
     if (this.destroyed) return;
     const mode = levelModeStore.current;
     if (mode === "casual") {
-      gameEvents.emit(eventDefinitions.StartGame);
+      eventsManager.emit(eventDefinitions.StartGame);
       try {
         await this.navigator.navigateWhenReady("puzzle", {
           mode,
@@ -167,7 +173,7 @@ export class MainMenuScene {
       this.playButton.disabled = false;
       return;
     }
-    gameEvents.emit(eventDefinitions.StartGame);
+    eventsManager.emit(eventDefinitions.StartGame);
     try {
       await this.navigator.navigateWhenReady("puzzle", {
         mode,
@@ -376,7 +382,7 @@ export class MainMenuScene {
     this.menuPreparation = this.prepareMenu();
   }
 
-  destroy(): void {
+  protected override onDestroy(): void {
     this.destroyed = true;
     this.motion.revert();
     this.accountPanel.destroy();
@@ -393,8 +399,10 @@ export class MainMenuScene {
     this.sceneElement.removeEventListener("pointerdown", this.handleSwipeStart);
     this.sceneElement.removeEventListener("pointerup", this.handleSwipeEnd);
     this.sceneElement.removeEventListener("pointercancel", this.cancelSwipe);
-    window.removeEventListener("online", this.handleConnectivityChange);
-    window.removeEventListener("offline", this.handleConnectivityChange);
+    eventsManager.off(
+      NetworkEventDefinitions.StatusChanged,
+      this.handleConnectivityChange,
+    );
     this.root.replaceChildren();
   }
 }

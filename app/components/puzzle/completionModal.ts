@@ -1,8 +1,9 @@
+import { eventsManager } from "@pumzow/game-engine";
 import { triggerBackgroundReaction } from "../../effects/ambientEffects";
 import { gameConfig } from "../../config/gameConfig";
 import { CompletionSequence } from "../../effects/completion/completionSequence";
 import { requiredElement } from "../../utils/dom";
-import { eventDefinitions, gameEvents } from "../../events/gameEvents";
+import { eventDefinitions } from "../../events/gameEventDefinitions";
 
 type CompletionModalConfig = {
   allowNextLevel: boolean;
@@ -115,7 +116,7 @@ export class CompletionModal {
   }
 
   private loadNextLevel = () => {
-    gameEvents.emit(eventDefinitions.NextButton);
+    eventsManager.emit(eventDefinitions.NextButton);
     this.actions.onNextLevel?.();
   };
   private shuffleAgain = () => this.actions.onShuffle?.();

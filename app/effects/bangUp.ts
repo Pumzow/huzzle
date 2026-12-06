@@ -1,5 +1,6 @@
 import { gsap } from "gsap";
-import { eventDefinitions, gameEvents } from "../events/gameEvents";
+import { eventsManager } from "@pumzow/game-engine";
+import { eventDefinitions } from "../events/gameEventDefinitions";
 
 export type BangUpOptions = {
   target: { value: number };
@@ -15,7 +16,7 @@ export function bangUp(options: BangUpOptions): gsap.core.Timeline {
   const eventSource = options.eventSource;
 
   if (eventSource) {
-    gameEvents.emit(eventDefinitions.BangUpStart, {
+    eventsManager.emit(eventDefinitions.BangUpStart, {
       source: eventSource,
     });
   }
@@ -33,7 +34,7 @@ export function bangUp(options: BangUpOptions): gsap.core.Timeline {
   if (eventSource) {
     timeline.call(
       () => {
-        gameEvents.emit(eventDefinitions.BangUpEnd, {
+        eventsManager.emit(eventDefinitions.BangUpEnd, {
           source: eventSource,
         });
       },

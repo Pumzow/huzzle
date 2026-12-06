@@ -1,5 +1,7 @@
 import { huzzle } from "drygon-huzzle-rules";
-import { GameTimer, wait } from "@pumzow/game-engine";
+import { AdsEventDefinitions, AdsManager, GameTimer, NetworkStatusManager, eventsManager, wait } from "@pumzow/game-engine";
+import { Capacitor } from "@capacitor/core";
+import { appConfig } from "../config/appConfig";
 import { CompletionModal } from "../components/puzzle/completionModal";
 import { PuzzleControls } from "../components/puzzle/puzzleControls";
 import { PuzzleHUD } from "../components/puzzle/puzzleHUD";
@@ -34,9 +36,10 @@ import type {
   PuzzleSceneConfig,
   PuzzleSceneOptions,
 } from "../types/puzzleSceneTypes";
-import { eventDefinitions, gameEvents } from "../events/gameEvents";
+import { eventDefinitions } from "../events/gameEventDefinitions";
 import { hapticController } from "../systems/hapticController";
 import { levelModeStore } from "../services/levelModeStore";
+import { BaseScene } from "./baseScene";
 
 export type { PuzzleSceneConfig } from "../types/puzzleSceneTypes";
 
@@ -51,9 +54,7 @@ function emptyProgress(gridSize: GridSize): PuzzleProgress {
   };
 }
 
-export class PuzzleScene {
-  static readonly sceneConfig: PuzzleSceneConfig = puzzleSceneConfig;
-
+export class PuzzleScene extends BaseScene {
   private imageUrl = createOfflineLevelImage(0);
   private levelId: number | null = null;
   private offlineLevelIndex: number | null = null;
@@ -103,18 +104,20 @@ export class PuzzleScene {
   private resolveReady: () => void = () => undefined;
 
   constructor(
-    private readonly root: HTMLElement,
-    private readonly navigator: SceneNavigator,
-    private readonly options: PuzzleSceneOptions = {}
+    root: HTMLElement,
+    navigator: SceneNavigator,
+    private readonly options: PuzzleSceneOptions = {},
+    config: PuzzleSceneConfig = puzzleSceneConfig,
   ) {
+    super(root, navigator, config);
     if (options.mode) levelModeStore.select(options.mode);
     this.ready = new Promise((resolve) => {
       this.resolveReady = resolve;
     });
     this.timer.addEventListener("change", this.handleTimerChange);
-    gameEvents.on(eventDefinitions.AdStarted, this.handleAdStarted);
-    gameEvents.on(eventDefinitions.AdFinished, this.handleAdFinished);
-    this.config = this.getConfig();
+    eventsManager.on(AdsEventDefinitions.AdStarted, this.handleAdStarted);
+    eventsManager.on(AdsEventDefinitions.AdFinished, this.handleAdFinished);
+    this.config = config;
     this.levels = this.config.levels
       ? new PuzzleLevelController(this.config.levels)
       : null;
@@ -180,17 +183,13 @@ export class PuzzleScene {
         onNextLevel: this.loadNextLevel,
         onShuffle: () => this.resetChallenge(),
         onStarShown: (starNumber) =>
-          gameEvents.emit(eventDefinitions.CompletionStarShown, { starNumber }),
+          eventsManager.emit(eventDefinitions.CompletionStarShown, { starNumber }),
       });
     }
 
     this.updateComponents();
     void this.initializeBoard();
     window.addEventListener("pagehide", this.handlePageHide, { once: true });
-  }
-
-  protected getConfig(): PuzzleSceneConfig {
-    return puzzleSceneConfig;
   }
 
   getDebugPuzzleState(): DebugPuzzleState {
@@ -296,8 +295,8 @@ export class PuzzleScene {
     if (!this.levels || !this.progress.won || this.loadingNextLevel) return;
     this.loadingNextLevel = true;
     try {
-      if (this.levelId !== null)
-        await this.navigator.adsManager.showInterstitialAfterLevel();
+      if (this.canPlayInterstitialAd())
+        await AdsManager.current.showInterstitial();
       if (this.destroyed) return;
       const [, preparedLevel] = await Promise.all([
         this.completionSave,
@@ -463,7 +462,7 @@ export class PuzzleScene {
       used: this.targetHintUsed,
       won: this.progress.won,
       allowed: this.config.components.targetHint.allowUse,
-      accessMode: this.navigator.adsManager.hintAccessMode,
+      accessMode: (deviceCapabilities.isNativeDevice() || Capacitor.getPlatform() === "android") && appConfig.ads.enabled ? "ad" : "free",
       tileBounds: this.targetHintBounds,
     });
     this.completionModal?.update(
@@ -511,10 +510,10 @@ export class PuzzleScene {
         this.hud?.completeIntro();
         this.timer.start();
       },
-      onTilePickedUp: () => gameEvents.emit(eventDefinitions.TilePickedUp),
-      onTilePlaced: () => gameEvents.emit(eventDefinitions.TilePlaced),
+      onTilePickedUp: () => eventsManager.emit(eventDefinitions.TilePickedUp),
+      onTilePlaced: () => eventsManager.emit(eventDefinitions.TilePlaced),
       onTilesCombined: (connectedTileCount) => {
-        gameEvents.emit(eventDefinitions.TilesCombined, {
+        eventsManager.emit(eventDefinitions.TilesCombined, {
           connectedTileCount,
         });
         const haptics = gameConfig.haptics;
@@ -537,7 +536,7 @@ export class PuzzleScene {
     if (completedNow) {
       this.timer.stop();
       const perfect = this.stars === this.config.scoring.startingStars;
-      gameEvents.emit(eventDefinitions.LevelCompleted, {
+      eventsManager.emit(eventDefinitions.LevelCompleted, {
         levelId: this.levelId,
         offline: this.offlineLevelIndex !== null,
         stars: this.stars,
@@ -626,6 +625,24 @@ export class PuzzleScene {
     if (!this.destroyed) this.updateComponents();
   }
 
+  private canPlayInterstitialAd(): boolean {
+    if (
+      !AdsManager.initialized ||
+      this.options.initialImageFile ||
+      !NetworkStatusManager.current.isOnline
+    )
+      return false;
+
+    const mode = levelModeStore.current;
+    const levelNumber = mode === "casual"
+      ? this.offlineLevelIndex === null ? null : this.offlineLevelIndex + 1
+      : this.levelId === null ? null : this.levelId + 1;
+    if (levelNumber === null) return false;
+
+    const adFrequency = appConfig.ads.interstitial[mode].everyCompletedLevels;
+    return levelNumber % adFrequency === 0;
+  }
+
   private preloadNextLevel(): Promise<LoadedLevel | null> {
     if (!this.levels || offlineLevelStore.isDebugForced)
       return Promise.resolve(null);
@@ -643,7 +660,13 @@ export class PuzzleScene {
     if (!this.config.components.targetHint.allowUse || this.progress.won)
       return false;
     if (!this.targetHintUsed) {
-      const access = await this.navigator.adsManager.requestHintAccess();
+      const access = !NetworkStatusManager.current.isOnline
+        ? "unavailable"
+        : deviceCapabilities.profile === "android"
+        ? await new Promise<"rewarded">((resolve) => window.setTimeout(() => resolve("rewarded"), 350))
+        : AdsManager.initialized
+          ? await AdsManager.current.showRewarded()
+          : "unavailable";
       if (access === "dismissed" || this.destroyed || this.progress.won)
         return false;
       this.targetHintUsed = true;
@@ -714,13 +737,13 @@ export class PuzzleScene {
 
   private handlePageHide = () => this.destroy();
 
-  destroy(): void {
+  protected override onDestroy(): void {
     this.saveCurrentAttempt();
     this.destroyed = true;
     this.markReady();
     window.removeEventListener("pagehide", this.handlePageHide);
-    gameEvents.off(eventDefinitions.AdStarted, this.handleAdStarted);
-    gameEvents.off(eventDefinitions.AdFinished, this.handleAdFinished);
+    eventsManager.off(AdsEventDefinitions.AdStarted, this.handleAdStarted);
+    eventsManager.off(AdsEventDefinitions.AdFinished, this.handleAdFinished);
     this.timer.removeEventListener("change", this.handleTimerChange);
     this.timer.destroy();
     this.hud?.destroy();

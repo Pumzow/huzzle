@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { EventsManager, type EventListener } from "@pumzow/game-engine";
-import { eventDefinitions } from "../../app/events/gameEvents";
+import { eventDefinitions } from "../../app/events/gameEventDefinitions";
 
 describe("EventsManager", () => {
   test("emits payloads to listeners and supports explicit removal", () => {

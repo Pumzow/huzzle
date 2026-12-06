@@ -86,8 +86,15 @@ test("configures puzzle haptic durations in seconds", () => {
   expect(gameConfig.haptics.completion.duration).toBeLessThan(1);
 });
 
-test("shows an interstitial after every two completed levels", () => {
-  expect(appConfig.ads.interstitial.everyCompletedLevels).toBe(2);
+test("configures positive interstitial frequencies for both level modes", () => {
+  const frequencies = [
+    appConfig.ads.interstitial.casual.everyCompletedLevels,
+    appConfig.ads.interstitial.challenge.everyCompletedLevels,
+  ];
+  frequencies.forEach((frequency) => {
+    expect(Number.isInteger(frequency)).toBe(true);
+    expect(frequency).toBeGreaterThan(0);
+  });
 });
 
 test("uses Google's sample ad units while ad testing is enabled", () => {

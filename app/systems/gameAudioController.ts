@@ -3,13 +3,14 @@ import {
   type AudioBackend,
   type SoundGraph,
 } from "@soundtool/engine";
-import type {
-  EventDefinition,
-  EventListener,
+import {
+  eventsManager,
+  type EventDefinition,
+  type EventListener,
 } from "@pumzow/game-engine";
 import soundGraphJson from "../config/soundGraph.json";
 import { resolveAssetPath } from "../config/appConfig";
-import { eventDefinitions, gameEvents } from "../events/gameEvents";
+import { eventDefinitions } from "../events/gameEventDefinitions";
 
 type GameAudioControllerOptions = {
   backend: AudioBackend;
@@ -34,7 +35,7 @@ export class GameAudioController {
         void this.engine.emit(event.name, payload);
       };
       this.eventListeners.set(event, listener);
-      gameEvents.on(event, listener);
+      eventsManager.on(event, listener);
     });
     void this.engine.preload().catch((error: unknown) => {
       console.warn("Could not preload one or more game sounds.", error);
@@ -45,7 +46,7 @@ export class GameAudioController {
     if (this.destroyed) return;
     this.destroyed = true;
     this.eventListeners.forEach((listener, event) => {
-      gameEvents.off(event, listener);
+      eventsManager.off(event, listener);
     });
     this.eventListeners.clear();
     this.engine.destroy();

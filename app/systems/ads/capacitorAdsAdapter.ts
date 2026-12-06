@@ -4,11 +4,11 @@ import {
   AdmobConsentStatus,
   BannerAdPluginEvents,
   BannerAdPosition,
-  BannerAdSize,
+  BannerAdSize as CapacitorBannerAdSize,
   InterstitialAdPluginEvents,
   RewardAdPluginEvents,
 } from "@capacitor-community/admob";
-import type { AdsAdapter, BannerSize } from "./adsAdapter";
+import type { AdsAdapter, BannerAdSize } from "@pumzow/game-engine";
 
 type CapacitorAdsConfig = {
   bannerId: string;
@@ -36,7 +36,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
     return consent.canRequestAds;
   }
 
-  async prepareBanner(onSizeChanged: (size: BannerSize) => void): Promise<void> {
+  async prepareBanner(onSizeChanged: (size: BannerAdSize) => void): Promise<void> {
     this.listeners.push(
       await AdMob.addListener(BannerAdPluginEvents.SizeChanged, onSizeChanged)
     );
@@ -55,7 +55,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
     try {
       await AdMob.showBanner({
         adId: this.config.bannerId,
-        adSize: BannerAdSize.ADAPTIVE_BANNER,
+        adSize: CapacitorBannerAdSize.ADAPTIVE_BANNER,
         isTesting: this.config.testing,
         position: BannerAdPosition.BOTTOM_CENTER,
         margin: 0,
@@ -172,7 +172,6 @@ export class CapacitorAdsAdapter implements AdsAdapter {
   }
 
   async destroy(): Promise<void> {
-    document.documentElement.style.setProperty("--ad-banner-height", "0px");
     await Promise.allSettled([
       AdMob.removeBanner(),
       ...this.listeners.map((listener) => listener.remove()),
