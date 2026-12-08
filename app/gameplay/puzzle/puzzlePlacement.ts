@@ -1,5 +1,6 @@
 import { canUseTargetSlot } from "../../systems/puzzleLogic";
 import type { GridSize } from "../../types/gameTypes";
+import type { Position } from "@pumzow/game-engine";
 import type { PuzzleBoardGeometry } from "./puzzleBoardGeometry";
 import type { PuzzleTile } from "./puzzleBoardTypes";
 
@@ -10,7 +11,7 @@ export type PuzzleRelocationPlan = {
 };
 
 export function findClosestSlot(
-  center: { x: number; y: number },
+  center: Position,
   slotCount: number,
   geometry: PuzzleBoardGeometry,
 ): number {

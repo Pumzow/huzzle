@@ -1,4 +1,5 @@
 import type { HuzzleTileShape } from "drygon-huzzle-rules";
+import type { Bounds } from "@pumzow/game-engine";
 
 export type GridSize = number;
 export type TileShapeTypes = HuzzleTileShape;
@@ -35,13 +36,6 @@ export type PuzzleBoardState = Pick<
   started: boolean;
 };
 
-export type PuzzleBoardBounds = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
 export type PuzzleBoardOptions = {
   imageUrl: string;
   gridSize: GridSize;
@@ -54,5 +48,5 @@ export type PuzzleBoardOptions = {
   onTilePickedUp?: () => void;
   onTilePlaced?: () => void;
   onTilesCombined?: (connectedTileCount: number) => void;
-  onReady?: (tileBounds: PuzzleBoardBounds | null) => void;
+  onReady?: (tileBounds: Bounds | null) => void;
 };

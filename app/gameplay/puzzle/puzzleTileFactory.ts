@@ -55,11 +55,12 @@ export function createPuzzleTiles({
       const outline = new Graphics();
       const connectionOutline = new Graphics();
       connectionOutline.visible = false;
+      let mask: Graphics | null = null;
 
       if (geometry.isRectangle) {
         view.addChild(sprite);
       } else {
-        const mask = new Graphics().poly(geometry.tilePoints).fill(0xffffff);
+        mask = new Graphics().poly(geometry.tilePoints).fill(0xffffff);
         sprite.mask = mask;
         view.addChild(sprite, mask);
       }
@@ -78,6 +79,8 @@ export function createPuzzleTiles({
         group: index,
         slot: initialSlots[index],
         view,
+        sprite,
+        mask,
         outline,
         connectionOutline,
       };
@@ -93,6 +96,44 @@ export function createPuzzleTiles({
   }
 
   return { tiles, occupancy };
+}
+
+export function updatePuzzleTilesGeometry(
+  tiles: readonly PuzzleTile[],
+  geometry: PuzzleBoardGeometry,
+  gridSize: GridSize,
+): void {
+  tiles.forEach((tile) => {
+    const position = geometry.slotPosition(tile.slot);
+    tile.view.position.set(position.x, position.y);
+    tile.view.scale.set(1);
+    tile.connectionOutline.position.set(position.x, position.y);
+    tile.connectionOutline.scale.set(1);
+    tile.outline.position.set(0, 0);
+    tile.outline.scale.set(1);
+    tile.view.hitArea = geometry.isRectangle
+      ? new Rectangle(0, 0, geometry.tileWidth, geometry.tileHeight)
+      : new Polygon(geometry.tilePoints);
+
+    if (geometry.isHexagon) {
+      const originalPosition = geometry.slotPosition(
+        tile.row * gridSize + tile.col,
+      );
+      tile.sprite.width = geometry.hexImageSize;
+      tile.sprite.height = geometry.hexImageSize;
+      tile.sprite.position.set(
+        geometry.hexImageX - originalPosition.x,
+        geometry.hexImageY - originalPosition.y,
+      );
+      tile.mask?.clear().poly(geometry.tilePoints).fill(0xffffff);
+      return;
+    }
+
+    tile.sprite.width = geometry.tileWidth;
+    tile.sprite.height = geometry.tileHeight;
+    tile.sprite.position.set(0, 0);
+    tile.mask?.clear().poly(geometry.tilePoints).fill(0xffffff);
+  });
 }
 
 type CreateTileSpriteOptions = {

@@ -1,10 +1,9 @@
 import { gameConfig } from "../../config/gameConfig";
+import type { Size } from "@pumzow/game-engine";
 import type { GridSize, TileShapeTypes } from "../../types/gameTypes";
 import type { GridCoordinate } from "./puzzleBoardTypes";
 
-type GeometryOptions = {
-  width: number;
-  height: number;
+type GeometryOptions = Size & {
   gridSize: GridSize;
   tileShape: TileShapeTypes;
   cardAspectRatio: number;
@@ -22,28 +21,28 @@ export function createPuzzleBoardGeometry({
   const isVerticalHexagon = tileShape === "verticalHexagon";
   const isHexagon = isFlatHexagon || isVerticalHexagon;
   const isRectangle = tileShape === "square" || isCard;
-  const availableWidth = Math.max(180, width - gameConfig.board.margin * 2);
-  const availableHeight = Math.max(180, height - gameConfig.board.margin * 2);
+  const availableWidth = Math.max(1, width - gameConfig.board.margin * 2);
+  const availableHeight = Math.max(1, height - gameConfig.board.margin * 2);
   const flatHexWidthFactor = 0.75 * gridSize + 0.25;
   const flatHexHeightFactor = (Math.sqrt(3) / 2) * (gridSize + 0.5);
   const verticalHexWidthFactor = (Math.sqrt(3) / 2) * (gridSize + 0.5);
   const verticalHexHeightFactor = 0.75 * gridSize + 0.25;
   const flatHexTileWidth = Math.max(
-    24,
+    1,
     Math.min(
       availableWidth / flatHexWidthFactor,
       availableHeight / flatHexHeightFactor,
     ),
   );
   const verticalHexTileHeight = Math.max(
-    24,
+    1,
     Math.min(
       availableWidth / verticalHexWidthFactor,
       availableHeight / verticalHexHeightFactor,
     ),
   );
   const cardTileWidth = Math.max(
-    18,
+    1,
     Math.floor(
       Math.min(
         availableWidth / gridSize,
@@ -57,7 +56,10 @@ export function createPuzzleBoardGeometry({
       ? flatHexTileWidth
       : isVerticalHexagon
         ? Math.round((verticalHexTileHeight * Math.sqrt(3)) / 2)
-        : Math.floor(Math.min(availableWidth, availableHeight) / gridSize);
+        : Math.max(
+            1,
+            Math.floor(Math.min(availableWidth, availableHeight) / gridSize),
+          );
   const tileHeight = isCard
     ? Math.round(tileWidth / cardAspectRatio)
     : isFlatHexagon

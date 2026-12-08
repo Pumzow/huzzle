@@ -244,8 +244,8 @@
 .target-hint-button small svg { display: block; width: 17px; height: 17px; }
 .target-hint-button.is-active small { border-left-color: rgba(255,255,255,.3); color: #fff; }
 .puzzle-settings-dialog {
-  width: min(430px, calc(100% - 28px));
-  max-height: min(680px, calc(100dvh - 28px));
+  width: min(430px, calc(100vw - var(--app-safe-area-left) - var(--app-safe-area-right) - 24px));
+  max-height: min(680px, calc(100dvh - var(--app-safe-area-top) - var(--app-safe-area-bottom) - var(--ad-banner-height) - 24px));
   margin: auto;
   padding: 0;
   overflow: visible;
@@ -255,7 +255,7 @@
 }
 .puzzle-settings-dialog::backdrop { background: rgba(7, 27, 29, .56); backdrop-filter: blur(9px); }
 .puzzle-settings-card {
-  max-height: min(680px, calc(100dvh - 28px));
+  max-height: min(680px, calc(100dvh - var(--app-safe-area-top) - var(--app-safe-area-bottom) - var(--ad-banner-height) - 24px));
   padding: 24px;
   overflow-y: auto;
   border: 1px solid var(--soft-line);

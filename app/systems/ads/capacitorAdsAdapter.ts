@@ -8,7 +8,7 @@ import {
   InterstitialAdPluginEvents,
   RewardAdPluginEvents,
 } from "@capacitor-community/admob";
-import type { AdsAdapter, BannerAdSize } from "@pumzow/game-engine";
+import type { AdsAdapter, Size } from "@pumzow/game-engine";
 
 type CapacitorAdsConfig = {
   bannerId: string;
@@ -36,7 +36,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
     return consent.canRequestAds;
   }
 
-  async prepareBanner(onSizeChanged: (size: BannerAdSize) => void): Promise<void> {
+  async prepareBanner(onSizeChanged: (size: Size) => void): Promise<void> {
     this.listeners.push(
       await AdMob.addListener(BannerAdPluginEvents.SizeChanged, onSizeChanged)
     );

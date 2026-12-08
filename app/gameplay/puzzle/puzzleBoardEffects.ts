@@ -1,6 +1,7 @@
 import { Container } from "pixi.js";
 import { gsap } from "gsap";
 import { gameConfig } from "../../config/gameConfig";
+import type { Position } from "@pumzow/game-engine";
 import type { PuzzleBoardGeometry } from "./puzzleBoardGeometry";
 import type { PuzzleTile } from "./puzzleBoardTypes";
 
@@ -14,9 +15,13 @@ export class PuzzleBoardEffects {
   ).matches;
 
   constructor(
-    private readonly geometry: PuzzleBoardGeometry,
+    private geometry: PuzzleBoardGeometry,
     private readonly dragOutlineLayer: Container,
   ) {}
+
+  setGeometry(geometry: PuzzleBoardGeometry): void {
+    this.geometry = geometry;
+  }
 
   setTileTransform(tile: PuzzleTile, x: number, y: number, scale = 1): void {
     tile.view.position.set(x, y);
@@ -78,7 +83,7 @@ export class PuzzleBoardEffects {
       return;
     }
 
-    const centerFor = (positions: Array<{ x: number; y: number }>) => ({
+    const centerFor = (positions: Position[]) => ({
       x:
         (Math.min(...positions.map(({ x }) => x)) +
           Math.max(

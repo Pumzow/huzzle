@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   boardAspectFor,
+  calculatePuzzleColumnLayout,
   puzzleLevelLabel,
 } from "../../app/layouts/puzzleSceneLayout";
 
@@ -16,4 +17,55 @@ test("formats puzzle levels without exposing the selected mode", () => {
   expect(puzzleLevelLabel(undefined)).toBe("Level …");
   expect(puzzleLevelLabel(0)).toBe("Level 1");
   expect(puzzleLevelLabel(14)).toBe("Level 15");
+});
+
+test("fits portrait boards within the height left after actions and HUD", () => {
+  const layout = calculatePuzzleColumnLayout({
+    width: 390,
+    height: 380,
+    actionsHeight: 50,
+    toolbarHeight: 60,
+    aspect: boardAspectFor("card", 8),
+    landscape: false,
+    sidebarWidth: 180,
+    sidebarGap: 16,
+  });
+
+  expect(layout.columnWidth).toBe(202.5);
+  expect(layout.boardWidth).toBe(202.5);
+  expect(layout.boardWidth / boardAspectFor("card", 8)).toBe(270);
+});
+
+test("reserves a landscape sidebar while fitting and centering the board", () => {
+  const layout = calculatePuzzleColumnLayout({
+    width: 800,
+    height: 360,
+    actionsHeight: 56,
+    toolbarHeight: 90,
+    aspect: boardAspectFor("square", 6),
+    landscape: true,
+    sidebarWidth: 200,
+    sidebarGap: 24,
+  });
+
+  expect(layout.columnWidth).toBe(800);
+  expect(layout.boardWidth).toBe(360);
+  expect(800 - 200 - 24).toBeGreaterThan(layout.boardWidth);
+});
+
+test("fits portrait-shaped boards in a landscape viewport without distorting them", () => {
+  const aspect = boardAspectFor("card", 6);
+  const layout = calculatePuzzleColumnLayout({
+    width: 720,
+    height: 360,
+    actionsHeight: 40,
+    toolbarHeight: 70,
+    aspect,
+    landscape: true,
+    sidebarWidth: 180,
+    sidebarGap: 20,
+  });
+
+  expect(layout.boardWidth).toBe(270);
+  expect(layout.boardWidth / aspect).toBe(360);
 });

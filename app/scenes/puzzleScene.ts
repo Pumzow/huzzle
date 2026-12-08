@@ -1,5 +1,6 @@
 import { huzzle } from "drygon-huzzle-rules";
 import { AdsEventDefinitions, AdsManager, GameTimer, NetworkStatusManager, SceneManager, eventsManager, wait } from "@pumzow/game-engine";
+import type { Bounds } from "@pumzow/game-engine";
 import { Capacitor } from "@capacitor/core";
 import { appConfig } from "../config/appConfig";
 import { CompletionModal } from "../components/puzzle/completionModal";
@@ -20,7 +21,6 @@ import { randomForLevel } from "../systems/levelDesign";
 import type { LoadedLevel } from "../types/levelTypes";
 import type {
   GridSize,
-  PuzzleBoardBounds,
   PuzzleProgress,
   TileShapeTypes,
 } from "../types/gameTypes";
@@ -67,7 +67,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
   private progress = emptyProgress(this.gridSize);
   private targetHintUsed = false;
   private targetHintVisible = false;
-  private targetHintBounds: PuzzleBoardBounds | null = null;
+  private targetHintBounds: Bounds | null = null;
   private objectUrl: string | null = null;
   private board: PuzzleBoard | null = null;
   private hud: PuzzleHUD | null = null;
@@ -87,7 +87,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
   >();
   private loadingNextLevel = false;
   private readyResolved = false;
-  private readonly view: PuzzleSceneLayout;
+  private readonly layout: PuzzleSceneLayout;
   private readonly attempts = new PuzzleAttemptController();
   private readonly timer = new GameTimer();
   private readonly handleTimerChange = () => {
@@ -137,7 +137,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.objectUrl = URL.createObjectURL(options.initialImageFile);
       this.imageUrl = this.objectUrl;
     }
-    this.view = new PuzzleSceneLayout(
+    this.layout = new PuzzleSceneLayout(
       root,
       this.config,
       initialLevelId,
@@ -145,7 +145,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.gridSize
     );
     if (this.offlineLevelIndex !== null) {
-      this.view.renderOfflineLevelLabel(this.offlineLevelIndex);
+      this.layout.renderOfflineLevelLabel(this.offlineLevelIndex);
       this.restoreLevelAttempt();
     }
 
@@ -199,6 +199,10 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.handlePuzzleSettingsVisibilityChanged,
     );
     window.addEventListener("pagehide", this.handlePageHide, { once: true });
+  }
+
+  override onResize(_width: number, _height: number): void {
+    this.layout.resize();
   }
 
   getDebugPuzzleState(): DebugPuzzleState {
@@ -270,9 +274,9 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.pointsAwarded = 0;
     this.isCheater = false;
     this.progress = emptyProgress(this.gridSize);
-    this.view.updateBoardLayout(this.tileShape, this.gridSize);
+    this.layout.updateBoardLayout(this.tileShape, this.gridSize);
     this.updateComponents();
-    this.createBoard();
+    void this.createBoard();
   }
 
   onDebugProgressChanged(progress: PlayerProgress): void {
@@ -367,7 +371,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     if (this.offlineLevelIndex !== null) {
       if (this.isDestroyed) return;
       this.updateComponents();
-      this.createBoard();
+      await this.createBoard();
       return;
     }
     if (
@@ -380,13 +384,13 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
         this.options.preparedLevel
       );
       this.onlineResumeLevelId = result.currentLevelId;
-      this.view.renderLevelLabel(result.currentLevelId);
+      this.layout.renderLevelLabel(result.currentLevelId);
       if (result.level) this.applyLevel(result.level);
       else this.applyOfflineLevel(offlineLevelStore.currentLevel);
     }
     if (this.isDestroyed) return;
     this.updateComponents();
-    this.createBoard();
+    await this.createBoard();
   }
 
   private applyLevel(level: LoadedLevel): void {
@@ -396,8 +400,8 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     if (!this.serverReplay) this.onlineResumeLevelId = level.id;
     this.applyLevelDesign(level.id);
     this.restoreLevelAttempt();
-    this.view.updateBoardLayout(this.tileShape, this.gridSize);
-    this.view.renderLevelLabel(level.id);
+    this.layout.updateBoardLayout(this.tileShape, this.gridSize);
+    this.layout.renderLevelLabel(level.id);
     this.imageUrl = level.imageUrl;
   }
 
@@ -407,8 +411,8 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.applyLevelDesign(this.offlineLevelIndex);
     this.imageUrl = createOfflineLevelImage(this.offlineLevelIndex);
     this.restoreLevelAttempt();
-    this.view.updateBoardLayout(this.tileShape, this.gridSize);
-    this.view.renderOfflineLevelLabel(this.offlineLevelIndex);
+    this.layout.updateBoardLayout(this.tileShape, this.gridSize);
+    this.layout.renderOfflineLevelLabel(this.offlineLevelIndex);
   }
 
   private restoreLevelAttempt(): void {
@@ -514,8 +518,10 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.debugStateListeners.forEach((listener) => listener(debugState));
   }
 
-  private createBoard(): void {
-    const host = this.view.canvasHost;
+  private async createBoard(): Promise<void> {
+    await this.layout.ready;
+    if (this.isDestroyed) return;
+    const host = this.layout.canvasHost;
     if (!host) {
       this.markReady();
       return;
@@ -631,10 +637,11 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.resolveReady();
   };
 
-  private handleBoardReady = (tileBounds: PuzzleBoardBounds | null) => {
+  private handleBoardReady = (tileBounds: Bounds | null) => {
+    const firstReady = !this.readyResolved;
     this.targetHintBounds = tileBounds;
     this.updateComponents();
-    const scenario = this.pendingDebugScenario;
+    const scenario = firstReady ? this.pendingDebugScenario : null;
     if (scenario && this.board) {
       this.pendingDebugScenario = null;
       this.board.applyDebugScenario(scenario.groups, scenario.moves);
@@ -643,7 +650,12 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.timer.resume();
       this.updateComponents();
     }
-    if (!scenario && !this.timer.started && this.progress.moves === 0) {
+    if (
+      firstReady &&
+      !scenario &&
+      !this.timer.started &&
+      this.progress.moves === 0
+    ) {
       this.hud?.playIntro();
     }
     this.markReady();
@@ -753,9 +765,9 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.imageUrl = this.objectUrl;
       this.pendingImageFile = null;
     }
-    this.view.updateBoardLayout(this.tileShape, this.gridSize);
+    this.layout.updateBoardLayout(this.tileShape, this.gridSize);
     this.resetChallenge();
-    this.view.closeSettingsPanel();
+    this.layout.closeSettingsPanel();
   }
 
   private resetChallenge(debugScenario = false): void {
@@ -769,7 +781,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.isCheater = false;
     this.progress = emptyProgress(this.gridSize);
     this.updateComponents();
-    this.createBoard();
+    void this.createBoard();
   }
 
   private handleUpload(file: File): void {
@@ -800,7 +812,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.debugStateListeners.clear();
     this.board?.destroy();
     this.controls?.destroy();
-    this.view.destroy();
+    this.layout.destroy();
     this.targetHint?.destroy();
     this.completionModal?.destroy();
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);

@@ -9,6 +9,7 @@ import {
   NetworkStatusManager,
   SceneEventDefinitions,
   SceneManager,
+  ResizeManager,
   SystemBarsManager,
   eventsManager,
   type AdsAdapter,
@@ -42,6 +43,7 @@ export class Application {
     }),
   });
   private readonly sceneRoot: HTMLElement;
+  private resizeManager: ResizeManager | null = null;
   private readonly header: AppHeader;
   private readonly interactionEffects: InteractionEffects;
   private readonly cleanupVisualEffects: () => void;
@@ -79,6 +81,7 @@ export class Application {
   start(): void {
     if (this.started) return;
     this.started = true;
+    this.resizeManager = new ResizeManager();
     if (!NetworkStatusManager.initialized) new NetworkStatusManager();
     levelModeStore.initialize();
     themeManager.initialize();
@@ -106,6 +109,8 @@ export class Application {
     try {
       await SceneManager.destroy();
     } finally {
+      this.resizeManager?.destroy();
+      this.resizeManager = null;
       delete this.root.dataset.scene;
       this.header.destroy();
       this.interactionEffects.destroy();

@@ -1,4 +1,5 @@
 import { createOfflineLevelImage } from "./offlineLevelGenerator";
+import type { Bounds } from "@pumzow/game-engine";
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -19,7 +20,7 @@ export function centerCrop(
   width: number,
   height: number,
   targetAspectRatio: number,
-): { x: number; y: number; width: number; height: number } {
+): Bounds {
   if (width / height > targetAspectRatio) {
     const cropWidth = height * targetAspectRatio;
     return { x: (width - cropWidth) / 2, y: 0, width: cropWidth, height };

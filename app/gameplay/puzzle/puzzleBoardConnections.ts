@@ -13,10 +13,14 @@ export class PuzzleBoardConnections {
     private readonly tiles: PuzzleTile[],
     private readonly occupancy: Array<PuzzleTile | undefined>,
     private readonly gridSize: GridSize,
-    private readonly geometry: PuzzleBoardGeometry,
+    private geometry: PuzzleBoardGeometry,
     private readonly effects: PuzzleBoardEffects,
     private readonly onConnection: (connectedTileCount: number) => void = () => undefined,
   ) {}
+
+  setGeometry(geometry: PuzzleBoardGeometry): void {
+    this.geometry = geometry;
+  }
 
   membersFor(tile: PuzzleTile): PuzzleTile[] {
     return [...(this.connectedGroups.get(tile.group) ?? [tile])];

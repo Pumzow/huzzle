@@ -59,4 +59,62 @@ describe("puzzle board geometry", () => {
     expect(geometry.tileHeight).toBe(geometry.tileWidth);
     expect(geometry.gridHeight).toBe(geometry.gridWidth);
   });
+
+  test.each([160, 320, 568, 1024])(
+    "fits and centers every tile shape in a %s-pixel portrait host",
+    (width) => {
+      const height = Math.round(width * 1.65);
+      const shapes = [
+        "square",
+        "card",
+        "hexagon",
+        "verticalHexagon",
+        "octagon",
+      ] satisfies TileShapeTypes[];
+
+      for (const tileShape of shapes) {
+        const geometry = createPuzzleBoardGeometry({
+          width,
+          height,
+          gridSize: 8,
+          tileShape,
+          cardAspectRatio: 3 / 4,
+        });
+        expect(geometry.boardX).toBeGreaterThanOrEqual(0);
+        expect(geometry.boardY).toBeGreaterThanOrEqual(0);
+        expect(geometry.boardX + geometry.boardWidth).toBeLessThanOrEqual(width);
+        expect(geometry.boardY + geometry.boardHeight).toBeLessThanOrEqual(height);
+        expect(Math.abs(geometry.boardX - (width - geometry.boardWidth) / 2)).toBeLessThanOrEqual(1);
+        expect(Math.abs(geometry.boardY - (height - geometry.boardHeight) / 2)).toBeLessThanOrEqual(1);
+      }
+    },
+  );
+
+  test.each([320, 568, 1024])(
+    "fits and centers every tile shape in a %s-pixel landscape host",
+    (width) => {
+      const height = Math.round(width * 0.56);
+      const shapes = [
+        "square",
+        "card",
+        "hexagon",
+        "verticalHexagon",
+        "octagon",
+      ] satisfies TileShapeTypes[];
+
+      for (const tileShape of shapes) {
+        const geometry = createPuzzleBoardGeometry({
+          width,
+          height,
+          gridSize: 8,
+          tileShape,
+          cardAspectRatio: 3 / 4,
+        });
+        expect(geometry.boardX).toBeGreaterThanOrEqual(0);
+        expect(geometry.boardY).toBeGreaterThanOrEqual(0);
+        expect(geometry.boardX + geometry.boardWidth).toBeLessThanOrEqual(width);
+        expect(geometry.boardY + geometry.boardHeight).toBeLessThanOrEqual(height);
+      }
+    },
+  );
 });

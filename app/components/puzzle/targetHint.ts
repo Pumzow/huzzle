@@ -2,7 +2,7 @@ import { gsap } from "gsap";
 import { gameConfig } from "../../config/gameConfig";
 import { prefersReducedMotion } from "../../effects/reducedMotion";
 import { requiredElement } from "../../utils/dom";
-import type { PuzzleBoardBounds } from "../../types/gameTypes";
+import type { Bounds } from "@pumzow/game-engine";
 
 export type TargetHintState = {
   imageUrl: string;
@@ -11,7 +11,7 @@ export type TargetHintState = {
   won: boolean;
   allowed: boolean;
   accessMode: "ad" | "free";
-  tileBounds: PuzzleBoardBounds | null;
+  tileBounds: Bounds | null;
 };
 
 const accessIcons = {

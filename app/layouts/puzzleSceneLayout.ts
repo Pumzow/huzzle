@@ -10,11 +10,52 @@ import {
   showAnimatedDialog,
 } from "../effects/dialogEffects";
 import { eventsManager } from "@pumzow/game-engine";
+import type { Size } from "@pumzow/game-engine";
 import { eventDefinitions } from "../events/gameEventDefinitions";
 import type { GridSize, TileShapeTypes } from "../types/gameTypes";
 import type { PuzzleSceneConfig } from "../types/puzzleSceneTypes";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
 import { requiredElement } from "../utils/dom";
+
+export type PuzzleColumnLayout = {
+  columnWidth: number;
+  boardWidth: number;
+};
+
+export function calculatePuzzleColumnLayout({
+  width,
+  height,
+  actionsHeight,
+  toolbarHeight,
+  aspect,
+  landscape,
+  sidebarWidth,
+  sidebarGap,
+}: Size & {
+  actionsHeight: number;
+  toolbarHeight: number;
+  aspect: number;
+  landscape: boolean;
+  sidebarWidth: number;
+  sidebarGap: number;
+}): PuzzleColumnLayout {
+  if (width <= 0 || height <= 0 || aspect <= 0)
+    return { columnWidth: 0, boardWidth: 0 };
+
+  if (landscape) {
+    return {
+      columnWidth: width,
+      boardWidth: Math.max(
+        0,
+        Math.min(width - sidebarWidth - sidebarGap, height * aspect),
+      ),
+    };
+  }
+
+  const availableHeight = Math.max(0, height - actionsHeight - toolbarHeight);
+  const boardWidth = Math.max(0, Math.min(width, availableHeight * aspect));
+  return { columnWidth: boardWidth, boardWidth };
+}
 
 export function boardAspectFor(
   tileShape: TileShapeTypes,
@@ -33,6 +74,7 @@ export function puzzleLevelLabel(levelId: number | undefined): string {
 }
 
 export class PuzzleSceneLayout {
+  readonly ready: Promise<void>;
   readonly canvasHost: HTMLDivElement | null;
   readonly canvasWrap: HTMLElement | null;
   private readonly workspace: HTMLElement;
@@ -47,6 +89,8 @@ export class PuzzleSceneLayout {
   private readonly levelLabel: HTMLElement;
   private tileShape: TileShapeTypes;
   private gridSize: GridSize;
+  private resolveReady: () => void = () => undefined;
+  private readyResolved = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -55,6 +99,9 @@ export class PuzzleSceneLayout {
     tileShape: TileShapeTypes,
     gridSize: GridSize,
   ) {
+    this.ready = new Promise((resolve) => {
+      this.resolveReady = resolve;
+    });
     this.tileShape = tileShape;
     this.gridSize = gridSize;
     root.innerHTML = this.markup(currentLevelId);
@@ -78,7 +125,10 @@ export class PuzzleSceneLayout {
     this.settingsDialog?.addEventListener("close", this.handleSettingsClosed);
     this.resizeObserver = new ResizeObserver(this.schedulePuzzleLayout);
     this.resizeObserver.observe(this.workspace);
+    this.resizeObserver.observe(this.actions);
+    if (this.toolbar) this.resizeObserver.observe(this.toolbar);
     this.updateBoardLayout(tileShape, gridSize);
+    this.layoutPuzzleColumn();
     this.schedulePuzzleLayout();
   }
 
@@ -93,6 +143,12 @@ export class PuzzleSceneLayout {
       );
     }
     this.puzzleColumn.dataset.tileShape = tileShape;
+    this.layoutPuzzleColumn();
+    this.schedulePuzzleLayout();
+  }
+
+  resize(): void {
+    this.layoutPuzzleColumn();
     this.schedulePuzzleLayout();
   }
 
@@ -109,6 +165,7 @@ export class PuzzleSceneLayout {
   }
 
   destroy(): void {
+    this.resolveLayoutReady();
     this.resizeObserver.disconnect();
     if (this.layoutFrame !== null) cancelAnimationFrame(this.layoutFrame);
     this.settingsButton?.removeEventListener("click", this.openSettings);
@@ -118,29 +175,58 @@ export class PuzzleSceneLayout {
   }
 
   private readonly layoutPuzzleColumn = (): void => {
+    const workspaceWidth = this.workspace.clientWidth;
+    const workspaceHeight = this.workspace.clientHeight;
+    if (workspaceWidth <= 0 || workspaceHeight <= 0) return;
+
     const style = getComputedStyle(this.actions);
     const actionsHeight =
       this.actions.offsetHeight +
-      Number.parseFloat(style.marginTop) +
-      Number.parseFloat(style.marginBottom);
-    const boardHeight = Math.max(
-      0,
-      this.workspace.clientHeight -
-        actionsHeight -
-        (this.toolbar?.offsetHeight ?? 0),
+      (Number.parseFloat(style.marginTop) || 0) +
+      (Number.parseFloat(style.marginBottom) || 0);
+    const landscape = window.matchMedia(
+      "(orientation: landscape) and (min-width: 560px)",
+    ).matches;
+    const sidebarWidth = Math.max(
+      176,
+      Math.min(320, workspaceWidth * 0.24),
     );
-    const desiredWidth = Math.floor(
-      boardHeight * boardAspectFor(this.tileShape, this.gridSize),
-    );
-    const width = Math.min(
-      this.workspace.clientWidth,
-      desiredWidth,
-    );
-    const nextWidth = `${width}px`;
+    const sidebarGap = Math.max(12, Math.min(32, workspaceWidth * 0.02));
+    const { columnWidth, boardWidth } = calculatePuzzleColumnLayout({
+      width: workspaceWidth,
+      height: workspaceHeight,
+      actionsHeight,
+      toolbarHeight: landscape ? 0 : this.toolbar?.offsetHeight ?? 0,
+      aspect: boardAspectFor(this.tileShape, this.gridSize),
+      landscape,
+      sidebarWidth,
+      sidebarGap,
+    });
+    if (columnWidth <= 0 || boardWidth <= 0) return;
+
+    const nextWidth = `${columnWidth}px`;
     if (this.puzzleColumn.style.width !== nextWidth) {
       this.puzzleColumn.style.width = nextWidth;
     }
+    if (this.canvasWrap) {
+      const boardWidthStyle = landscape ? `${boardWidth}px` : "";
+      if (this.canvasWrap.style.width !== boardWidthStyle)
+        this.canvasWrap.style.width = boardWidthStyle;
+    }
+    if (!this.canvasHost) {
+      this.resolveLayoutReady();
+      return;
+    }
+    const hostBounds = this.canvasHost.getBoundingClientRect();
+    if (hostBounds.width > 0 && hostBounds.height > 0)
+      this.resolveLayoutReady();
   };
+
+  private resolveLayoutReady(): void {
+    if (this.readyResolved) return;
+    this.readyResolved = true;
+    this.resolveReady();
+  }
 
   private readonly schedulePuzzleLayout = (): void => {
     if (this.layoutFrame !== null) return;

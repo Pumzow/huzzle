@@ -1,4 +1,5 @@
 import { Container, FederatedPointerEvent, Rectangle } from "pixi.js";
+import type { Position } from "@pumzow/game-engine";
 import { buildDebugPuzzleLayout } from "../../debug/debugPuzzleLayout";
 import {
   canStartGroupDrag,
@@ -17,6 +18,7 @@ import type { PuzzleBoardEffects } from "./puzzleBoardEffects";
 import type { PuzzleBoardGeometry } from "./puzzleBoardGeometry";
 import type { ActivePuzzleDrag, PuzzleTile } from "./puzzleBoardTypes";
 import { findClosestSlot, planGroupRelocation } from "./puzzlePlacement";
+import { updatePuzzleTilesGeometry } from "./puzzleTileFactory";
 
 type PuzzleBoardInteractionOptions = {
   stage: Container;
@@ -90,6 +92,41 @@ export class PuzzleBoardInteraction {
 
   reportInitialState(): void {
     this.report();
+  }
+
+  reflow(geometry: PuzzleBoardGeometry): void {
+    this.cancelActiveDrags();
+    this.options.tiles.forEach((tile) =>
+      this.options.effects.stopTileMotion(tile),
+    );
+    this.settlingTiles.clear();
+    this.options.effects.stopConnectionPulsesFor(this.options.tiles);
+
+    this.options.geometry = geometry;
+    this.options.effects.setGeometry(geometry);
+    this.options.connections.setGeometry(geometry);
+    updatePuzzleTilesGeometry(
+      this.options.tiles,
+      geometry,
+      this.options.gridSize,
+    );
+    this.options.stage.hitArea = new Rectangle(
+      geometry.boardX,
+      geometry.boardY,
+      geometry.boardWidth,
+      geometry.boardHeight,
+    );
+
+    const result = this.options.connections.recompute(this.won);
+    this.won = result.won;
+    this.options.onProgress({
+      slots: this.options.tiles.map((tile) => tile.slot),
+      moves: this.moves,
+      groups: result.groups,
+      won: result.won,
+      startingGroups: this.startingGroups,
+      moveLimit: this.moveLimit,
+    });
   }
 
   applyDebugScenario(slotGroups: readonly number[][], moves: number): boolean {
@@ -276,7 +313,7 @@ export class PuzzleBoardInteraction {
       this.started = true;
       onStart();
     }
-    const origins = new Map<PuzzleTile, { x: number; y: number }>();
+    const origins = new Map<PuzzleTile, Position>();
     const pointerCaptureTarget = this.capturePointer(event);
     this.activeDrags.set(event.pointerId, {
       anchor: tile,

@@ -3,7 +3,10 @@ import { gameConfig } from "../../config/gameConfig";
 import { loadImage, normalizeImage } from "../../systems/imageProcessor";
 import { shuffledSlots } from "../../systems/puzzleLogic";
 import { PuzzleBoardOptions } from "../../types/gameTypes";
-import { createPuzzleBoardGeometry } from "./puzzleBoardGeometry";
+import {
+  createPuzzleBoardGeometry,
+  type PuzzleBoardGeometry,
+} from "./puzzleBoardGeometry";
 import { PuzzleBoardEffects } from "./puzzleBoardEffects";
 import { PuzzleBoardConnections } from "./puzzleBoardConnections";
 import { PuzzleBoardInteraction } from "./puzzleBoardInteraction";
@@ -35,10 +38,60 @@ function mountPuzzleBoard(
     onTilesCombined,
     onReady,
   } = options;
+  const cardConfig = gameConfig.pieces.shapes.find(
+    ({ value }) => value === "card",
+  );
+  if (!cardConfig || !("aspectRatio" in cardConfig))
+    throw new Error("Missing card aspect-ratio configuration.");
+  const cardAspectRatio = cardConfig.aspectRatio;
   let disposed = false;
   let app: Application | null = null;
   let effects: PuzzleBoardEffects | null = null;
   let interaction: PuzzleBoardInteraction | null = null;
+  let geometry: PuzzleBoardGeometry | null = null;
+  let geometryWidth = 0;
+  let geometryHeight = 0;
+  let resizeObserver: ResizeObserver | null = null;
+  let resizeFrame: number | null = null;
+
+  const resizeRenderer = (): void => {
+    if (disposed || !app) return;
+    const width = host.clientWidth;
+    const height = host.clientHeight;
+    if (width <= 0 || height <= 0) return;
+    app.renderer.resize(width, height);
+    if (!interaction || !geometry) return;
+
+    const nextWidth = app.screen.width;
+    const nextHeight = app.screen.height;
+    if (nextWidth === geometryWidth && nextHeight === geometryHeight) return;
+
+    geometry = createPuzzleBoardGeometry({
+      width: nextWidth,
+      height: nextHeight,
+      gridSize,
+      tileShape,
+      cardAspectRatio,
+    });
+    geometryWidth = nextWidth;
+    geometryHeight = nextHeight;
+    interaction.reflow(geometry);
+    app.renderer.render(app.stage);
+    onReady?.({
+      x: geometry.boardX,
+      y: geometry.boardY,
+      width: geometry.boardWidth,
+      height: geometry.boardHeight,
+    });
+  };
+
+  const scheduleResize = (): void => {
+    if (resizeFrame !== null) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null;
+      resizeRenderer();
+    });
+  };
 
   const start = async () => {
     const application = new Application();
@@ -55,17 +108,15 @@ function mountPuzzleBoard(
     }
     app = application;
     host.appendChild(app.canvas);
+    resizeObserver = new ResizeObserver(scheduleResize);
+    resizeObserver.observe(host);
+    resizeRenderer();
 
     const image = await loadImage(imageUrl);
     if (disposed || !app) return;
+    resizeRenderer();
 
     const isCard = tileShape === "card";
-    const cardConfig = gameConfig.pieces.shapes.find(
-      ({ value }) => value === "card"
-    );
-    if (!cardConfig || !("aspectRatio" in cardConfig))
-      throw new Error("Missing card aspect-ratio configuration.");
-    const cardAspectRatio = cardConfig.aspectRatio;
     const textureHeight = gridSize * TILE_TEXTURE_SIZE;
     const textureWidth = isCard
       ? Math.round(textureHeight * cardAspectRatio)
@@ -74,19 +125,22 @@ function mountPuzzleBoard(
     const baseTexture = Texture.from(normalizedImage);
     const width = app.screen.width;
     const height = app.screen.height;
-    const geometry = createPuzzleBoardGeometry({
+    const initialGeometry = createPuzzleBoardGeometry({
       width,
       height,
       gridSize,
       tileShape,
       cardAspectRatio,
     });
+    geometry = initialGeometry;
+    geometryWidth = width;
+    geometryHeight = height;
     const {
       boardWidth,
       boardHeight,
       boardX,
       boardY,
-    } = geometry;
+    } = initialGeometry;
     const initialState = options.initialState;
     const initialSlots = initialState
       ? [...initialState.slots]
@@ -105,7 +159,7 @@ function mountPuzzleBoard(
       dragOutlineLayer
     );
 
-    effects = new PuzzleBoardEffects(geometry, dragOutlineLayer);
+    effects = new PuzzleBoardEffects(initialGeometry, dragOutlineLayer);
     const boardEffects = effects;
     const { tiles, occupancy } = createPuzzleTiles({
       baseTexture,
@@ -113,7 +167,7 @@ function mountPuzzleBoard(
       textureHeight,
       gridSize,
       initialSlots,
-      geometry,
+      geometry: initialGeometry,
       tileLayer,
       connectionEffectLayer,
     });
@@ -121,7 +175,7 @@ function mountPuzzleBoard(
       tiles,
       occupancy,
       gridSize,
-      geometry,
+      initialGeometry,
       boardEffects,
       (connectedTileCount) => onTilesCombined?.(connectedTileCount),
     );
@@ -136,7 +190,7 @@ function mountPuzzleBoard(
       initialState,
       random,
       scoring,
-      geometry,
+      geometry: initialGeometry,
       effects: boardEffects,
       connections,
       onProgress,
@@ -174,6 +228,10 @@ function mountPuzzleBoard(
     completeDebugPuzzle: () => interaction?.completeDebugPuzzle() ?? false,
     destroy: () => {
       disposed = true;
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+      resizeFrame = null;
       interaction?.destroy();
       interaction = null;
       effects?.destroy();
