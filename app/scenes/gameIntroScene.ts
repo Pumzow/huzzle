@@ -1,18 +1,16 @@
 import { gsap } from "gsap";
-import { AdsEventDefinitions, eventsManager, wait } from "@pumzow/game-engine";
+import { AdsEventDefinitions, SceneManager, eventsManager, wait } from "@pumzow/game-engine";
 import { brandMarkup } from "../components/common/brand";
 import { gameIntroSceneConfig } from "../config/scenes/gameIntroSceneConfig";
-import type { SceneNavigator } from "../types/sceneTypes";
 import { prefersReducedMotion } from "../effects/reducedMotion";
 import { createSceneMotion } from "../effects/sceneEffects";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
 import { eventDefinitions } from "../events/gameEventDefinitions";
 import { BaseScene } from "./baseScene";
 
-export class GameIntroScene extends BaseScene {
+export class GameIntroScene extends BaseScene<typeof gameIntroSceneConfig> {
   private completed = false;
   private interactiveReady = false;
-  private destroyed = false;
   private resolveAdsInitializationFinished: () => void = () => undefined;
   private readonly adsInitializationFinished = new Promise<void>((resolve) => {
     this.resolveAdsInitializationFinished = resolve;
@@ -24,9 +22,8 @@ export class GameIntroScene extends BaseScene {
 
   constructor(
     root: HTMLElement,
-    navigator: SceneNavigator,
   ) {
-    super(root, navigator, gameIntroSceneConfig);
+    super(root, gameIntroSceneConfig);
     const usesTouch = deviceCapabilities.isTouchDevice();
     const prompt = usesTouch ? gameIntroSceneConfig.touchPrompt : gameIntroSceneConfig.pointerPrompt;
     root.innerHTML = `<main class="scene-shell intro-scene" aria-label="Huzzle introduction">
@@ -77,7 +74,7 @@ export class GameIntroScene extends BaseScene {
       ]),
       wait(gameIntroSceneConfig.minimumLoading),
     ]);
-    if (this.destroyed) return;
+    if (this.isDestroyed) return;
     this.loadingTween?.kill();
     this.loadingTween = null;
     this.promptElement.textContent = prompt;
@@ -99,11 +96,11 @@ export class GameIntroScene extends BaseScene {
     if (!this.interactiveReady || this.completed) return;
     this.completed = true;
     eventsManager.emit(eventDefinitions.GameEntered, { source: "intro" });
-    this.navigator.navigate("mainMenu");
+    void SceneManager.current.loadScene("mainMenu");
   };
 
   protected override onDestroy(): void {
-    this.destroyed = true;
+    super.onDestroy();
     this.loadingTween?.kill();
     this.motion.revert();
     this.continueButton.removeEventListener("click", this.finish);
@@ -112,6 +109,5 @@ export class GameIntroScene extends BaseScene {
       AdsEventDefinitions.InitializationFinished,
       this.handleAdsInitializationFinished,
     );
-    this.root.replaceChildren();
   }
 }

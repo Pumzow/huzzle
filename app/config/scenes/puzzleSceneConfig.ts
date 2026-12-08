@@ -3,6 +3,7 @@ import { huzzle } from "drygon-huzzle-rules";
 import type { PuzzleScoringConfig, TileShape } from "../../types/gameTypes";
 
 export const puzzleSceneConfig = {
+  sceneName: "puzzle",
   ads: {
     showBanner: true,
   },

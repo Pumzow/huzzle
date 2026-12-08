@@ -17,6 +17,13 @@ describe("scene ad presentation", () => {
   });
 });
 
+test("identifies each scene in its own configuration", () => {
+  expect(gameIntroSceneConfig.sceneName).toBe("gameIntro");
+  expect(mainMenuSceneConfig.sceneName).toBe("mainMenu");
+  expect(puzzleSceneConfig.sceneName).toBe("puzzle");
+  expect(customPuzzleSceneConfig.sceneName).toBe("customPuzzle");
+});
+
 test("unlocks Challenge through configurable Casual progression", () => {
   expect(mainMenuSceneConfig.modes.default).toBe("casual");
   expect(mainMenuSceneConfig.modes.challengeUnlock.enabled).toBe(true);

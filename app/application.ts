@@ -7,19 +7,28 @@ import {
   InterstitialAdController,
   RewardedAdController,
   NetworkStatusManager,
+  SceneEventDefinitions,
+  SceneManager,
   SystemBarsManager,
   eventsManager,
   type AdsAdapter,
+  type SceneLifecyclePayload,
   type SystemBarStyle,
 } from "@pumzow/game-engine";
+import { AppHeader, appHeaderMarkup } from "./components/common/appHeader";
 import { sceneRegistry } from "./navigation/sceneRegistry";
 import { platformSession } from "./services/platformSession";
-import { SceneManager } from "./systems/sceneManager";
+import { initializeVisualEffects } from "./effects/ambientEffects";
+import { InteractionEffects } from "./effects/interactionEffects";
+import { prefersReducedMotion } from "./effects/reducedMotion";
+import { animateSceneEntrance, animateSceneExit } from "./effects/sceneEffects";
 import { GameAudioController, huzzleSoundGraph } from "./systems/gameAudioController";
 import { HuzzleAudioBackend } from "./systems/huzzleAudioBackend";
 import { soundManager } from "./systems/soundManager";
 import { themeManager } from "./systems/themeManager";
-import type { Scene } from "./types/sceneTypes";
+import type {
+  Scene,
+} from "./types/sceneTypes";
 import { DebugPanel } from "./debug/debugPanel";
 import { levelModeStore } from "./services/levelModeStore";
 
@@ -32,13 +41,23 @@ export class Application {
       style: style === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Dark,
     }),
   });
-  private readonly sceneManager: SceneManager;
+  private readonly sceneRoot: HTMLElement;
+  private readonly header: AppHeader;
+  private readonly interactionEffects: InteractionEffects;
+  private readonly cleanupVisualEffects: () => void;
   private readonly debugPanel: DebugPanel | null;
   private readonly gameAudioController: GameAudioController;
   private readonly audioBackend: HuzzleAudioBackend;
   private started = false;
 
   constructor(private readonly root: HTMLElement) {
+    root.innerHTML = `${appHeaderMarkup()}<div class="scene-host"></div>`;
+    this.sceneRoot = root.querySelector<HTMLElement>(".scene-host")!;
+    this.header = new AppHeader(root, () => {
+      void SceneManager.current.loadScene("mainMenu");
+    });
+    this.cleanupVisualEffects = initializeVisualEffects();
+    this.interactionEffects = new InteractionEffects(root);
     this.audioBackend = new HuzzleAudioBackend(huzzleSoundGraph, resolveAssetPath);
     this.gameAudioController = new GameAudioController({
       backend: this.audioBackend,
@@ -46,11 +65,15 @@ export class Application {
     this.debugPanel = appConfig.debug.enabled
       ? new DebugPanel(this.audioBackend)
       : null;
-    this.sceneManager = new SceneManager(
-      root,
-      sceneRegistry,
-      this.handleSceneChanged
+    eventsManager.on(
+      SceneEventDefinitions.SceneEntered,
+      this.handleSceneEntered,
     );
+    eventsManager.on(
+      SceneEventDefinitions.SceneExiting,
+      this.handleSceneExiting,
+    );
+    new SceneManager(this.sceneRoot, sceneRegistry);
   }
 
   start(): void {
@@ -60,7 +83,7 @@ export class Application {
     levelModeStore.initialize();
     themeManager.initialize();
     void platformSession.restore();
-    this.sceneManager.navigate("gameIntro");
+    void SceneManager.current.loadScene("gameIntro");
     void this.initializeAds();
     requestAnimationFrame(() =>
       document.documentElement.classList.remove("app-booting")
@@ -68,26 +91,62 @@ export class Application {
     window.addEventListener("pagehide", this.handlePageHide, { once: true });
   }
 
-  destroy(): void {
+  async destroy(): Promise<void> {
     if (!this.started) return;
     this.started = false;
     window.removeEventListener("pagehide", this.handlePageHide);
-    this.sceneManager.destroy();
-    if (NetworkStatusManager.initialized) NetworkStatusManager.current.destroy();
-    this.debugPanel?.destroy();
-    this.gameAudioController.destroy();
-    if (AdsManager.initialized) AdsManager.current.destroy();
-    void this.adsAdapter?.destroy();
-    this.adsAdapter = null;
-    this.systemBarsManager.destroy();
-    soundManager.destroy();
+    eventsManager.off(
+      SceneEventDefinitions.SceneEntered,
+      this.handleSceneEntered,
+    );
+    eventsManager.off(
+      SceneEventDefinitions.SceneExiting,
+      this.handleSceneExiting,
+    );
+    try {
+      await SceneManager.destroy();
+    } finally {
+      delete this.root.dataset.scene;
+      this.header.destroy();
+      this.interactionEffects.destroy();
+      this.cleanupVisualEffects();
+      this.root.replaceChildren();
+      if (NetworkStatusManager.initialized) NetworkStatusManager.current.destroy();
+      this.debugPanel?.destroy();
+      this.gameAudioController.destroy();
+      if (AdsManager.initialized) AdsManager.current.destroy();
+      void this.adsAdapter?.destroy();
+      this.adsAdapter = null;
+      this.systemBarsManager.destroy();
+      soundManager.destroy();
+    }
   }
 
-  private handleSceneChanged = (scene: Scene): void => {
-    this.debugPanel?.setScene(scene);
+  private handleSceneEntered = ({
+    scene,
+    element,
+  }: SceneLifecyclePayload): void => {
+    this.debugPanel?.setScene(scene as Scene);
+    animateSceneEntrance(element);
   };
 
-  private handlePageHide = (): void => this.destroy();
+  private handleSceneExiting = ({
+    ...payload
+  }: SceneLifecyclePayload): void => {
+    const finishExit = () =>
+      eventsManager.emit(SceneEventDefinitions.SceneExit, payload);
+    if (prefersReducedMotion()) {
+      finishExit();
+      return;
+    }
+    void animateSceneExit(payload.element).then(finishExit, finishExit);
+  };
+
+  private handlePageHide = (): void => {
+    void this.destroy().catch((error) => {
+      console.error("[Application] Unable to destroy cleanly.", error);
+    });
+  };
 
   private async initializeAds(): Promise<void> {
     try {

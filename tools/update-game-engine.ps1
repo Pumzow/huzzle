@@ -57,6 +57,7 @@ try {
     Push-Location $projectRoot
     try {
         Write-Host "Installing $packageName from $targetDependency..." -ForegroundColor Cyan
+        Invoke-Checked { bun remove $packageName } 'Could not remove the previous GameEngine reference.'
         Invoke-Checked { bun add "$packageName@$targetDependency" --exact } 'Bun could not install GameEngine.'
         Invoke-Checked { bun test } 'Huzzle tests failed. The dependency update remains local for review.'
         Invoke-Checked { bun run build } 'Huzzle build failed. The dependency update remains local for review.'

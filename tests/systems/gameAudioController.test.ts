@@ -42,8 +42,10 @@ describe("GameAudioController", () => {
     });
 
     eventsManager.emit(eventDefinitions.GameEntered);
-    eventsManager.emit(eventDefinitions.MainMenuEntered);
-    eventsManager.emit(eventDefinitions.PuzzleEntered);
+    eventsManager.emit(eventDefinitions.SceneEntered, { sceneName: "mainMenu" });
+    eventsManager.emit(eventDefinitions.SceneEntered, { sceneName: "puzzle" });
+    eventsManager.emit(eventDefinitions.SceneEntered, { sceneName: "customPuzzle" });
+    eventsManager.emit(eventDefinitions.SceneEntered, { sceneName: "gameIntro" });
     eventsManager.emit(eventDefinitions.StartGame);
     eventsManager.emit(eventDefinitions.TilePlaced);
     eventsManager.emit(eventDefinitions.TilesCombined, { connectedTileCount: 2 });
@@ -82,6 +84,8 @@ describe("GameAudioController", () => {
       `${soundId}:${volume}`).sort()).toEqual([
       "gameLoop:0",
       "gameLoop:1",
+      "gameLoop:1",
+      "introLoop:0",
       "introLoop:0",
       "introLoop:1",
     ]);

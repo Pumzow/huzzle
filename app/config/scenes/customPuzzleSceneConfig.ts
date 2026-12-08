@@ -1,6 +1,7 @@
 import type { PuzzleScoringConfig, TileShape } from "../../types/gameTypes";
 
 export const customPuzzleSceneConfig = {
+  sceneName: "customPuzzle",
   ads: {
     showBanner: true,
   },

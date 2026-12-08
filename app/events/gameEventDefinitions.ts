@@ -1,9 +1,11 @@
-import type { EventDefinition } from "@pumzow/game-engine";
+import {
+  SceneEventDefinitions,
+  type EventDefinition,
+} from "@pumzow/game-engine";
 
 export const eventDefinitions = {
   GameEntered: { name: "game:entered" },
-  MainMenuEntered: { name: "scene:main-menu-entered" },
-  PuzzleEntered: { name: "scene:puzzle-entered" },
+  SceneEntered: SceneEventDefinitions.SceneEntered,
   StartGame: { name: "menu:start-game" },
   NextButton: { name: "puzzle:next-button" },
   BangUpStart: { name: "effect:bang-up-start" },

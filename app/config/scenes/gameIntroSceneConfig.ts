@@ -1,6 +1,7 @@
 import type { SceneConfiguration } from "../../types/sceneConfigTypes";
 
 export const gameIntroSceneConfig = {
+  sceneName: "gameIntro",
   ads: {
     showBanner: false,
   },

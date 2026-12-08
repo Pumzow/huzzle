@@ -19,6 +19,7 @@ type MainMenuSceneConfig = SceneConfiguration & {
 };
 
 export const mainMenuSceneConfig = {
+  sceneName: "mainMenu",
   ads: {
     showBanner: true,
   },

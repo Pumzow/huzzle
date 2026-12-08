@@ -66,7 +66,7 @@ test("defines a valid event-driven sound graph", () => {
     "nextButton",
   ]);
   expect(huzzleSoundGraph.nodes.filter(({ type }) => type === "event"))
-    .toHaveLength(11);
+    .toHaveLength(10);
   expect(huzzleSoundGraph.nodes.filter(({ type }) => type === "random"))
     .toHaveLength(0);
   for (const sound of Object.values(huzzleSoundGraph.sounds)) {

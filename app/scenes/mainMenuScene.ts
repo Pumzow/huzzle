@@ -1,5 +1,5 @@
-import type { SceneNavigator } from "../types/sceneTypes";
 import {
+  SceneManager,
   eventsManager,
   NetworkEventDefinitions,
 } from "@pumzow/game-engine";
@@ -29,12 +29,14 @@ import { mainMenuSceneConfig } from "../config/scenes/mainMenuSceneConfig";
 import { levelPreloader } from "../systems/levelPreloader";
 import type { LoadedLevel } from "../types/levelTypes";
 import type { PlayerProgress } from "../types/progressTypes";
+import type { PuzzleSceneOptions } from "../types/puzzleSceneTypes";
 import { animateMenuPoints, createSceneMotion } from "../effects/sceneEffects";
 import { requiredElement } from "../utils/dom";
 import { eventDefinitions } from "../events/gameEventDefinitions";
 import type { LevelMode } from "../types/levelModeTypes";
 import { deviceCapabilities } from "../utils/deviceCapabilities";
 import { modeFromSwipe } from "../utils/modeSelector";
+import { AppHeader } from "../components/common/appHeader";
 import { BaseScene } from "./baseScene";
 
 export function mainMenuMarkup(): string {
@@ -63,7 +65,7 @@ export function mainMenuMarkup(): string {
     </main>`;
 }
 
-export class MainMenuScene extends BaseScene {
+export class MainMenuScene extends BaseScene<typeof mainMenuSceneConfig> {
   private readonly playButton: HTMLButtonElement;
   private readonly customInput: HTMLInputElement;
   private readonly accountPanel: AccountPanel;
@@ -85,16 +87,12 @@ export class MainMenuScene extends BaseScene {
   private preparedLevelId: number | null = null;
   private menuPreparation: Promise<void> = Promise.resolve();
   private menuRequest = 0;
-  private destroyed = false;
   private swipePointerId: number | null = null;
   private swipeStartX = 0;
   private swipeStartY = 0;
 
-  constructor(
-    root: HTMLElement,
-    navigator: SceneNavigator
-  ) {
-    super(root, navigator, mainMenuSceneConfig);
+  constructor(root: HTMLElement) {
+    super(root, mainMenuSceneConfig);
     root.innerHTML = mainMenuMarkup();
 
     this.playButton = requiredElement<HTMLButtonElement>(root, ".menu-play");
@@ -141,65 +139,87 @@ export class MainMenuScene extends BaseScene {
     this.sceneElement.addEventListener("pointerdown", this.handleSwipeStart);
     this.sceneElement.addEventListener("pointerup", this.handleSwipeEnd);
     this.sceneElement.addEventListener("pointercancel", this.cancelSwipe);
+    this.renderMode();
+  }
+
+  override onEnter(): void {
+    super.onEnter();
     eventsManager.on(
       NetworkEventDefinitions.StatusChanged,
       this.handleConnectivityChange,
     );
-    this.renderMode();
-    this.menuPreparation = this.prepareMenu();
     requestAnimationFrame(this.showInitialPanel);
+    this.menuPreparation = this.prepareMenu();
   }
 
   private playPuzzle = async () => {
     this.playButton.disabled = true;
     await this.menuPreparation;
-    if (this.destroyed) return;
+    if (this.isDestroyed) return;
     const mode = levelModeStore.current;
+    let options: PuzzleSceneOptions;
     if (mode === "casual") {
-      eventsManager.emit(eventDefinitions.StartGame);
-      try {
-        await this.navigator.navigateWhenReady("puzzle", {
-          mode,
-          offlineLevelIndex: offlineLevelStore.currentLevel,
-        });
-      } catch {
-        if (!this.destroyed) this.playButton.disabled = false;
+      options = {
+        mode,
+        offlineLevelIndex: offlineLevelStore.currentLevel,
+      };
+    } else {
+      const level = await this.preparedLevel;
+      if (!level) {
+        this.playButton.disabled = false;
+        return;
       }
-      return;
-    }
-
-    const level = await this.preparedLevel;
-    if (!level) {
-      this.playButton.disabled = false;
-      return;
-    }
-    eventsManager.emit(eventDefinitions.StartGame);
-    try {
-      await this.navigator.navigateWhenReady("puzzle", {
+      options = {
         mode,
         currentLevelId: this.preparedLevelId ?? level.id,
         preparedLevel: level,
-      });
+      };
+    }
+
+    eventsManager.emit(eventDefinitions.StartGame);
+    try {
+      await SceneManager.current.loadScene("puzzle", options);
     } catch {
-      if (!this.destroyed) this.playButton.disabled = false;
+      if (!this.isDestroyed) this.playButton.disabled = false;
     }
   };
+
+  private preparePuzzleScene(options: PuzzleSceneOptions): void {
+    let preparation: Promise<void>;
+    try {
+      preparation = SceneManager.current.prepareScene(
+        "puzzle",
+        options,
+      );
+    } catch (error) {
+      console.warn("Could not prepare the puzzle scene.", error);
+      return;
+    }
+    void preparation.catch((error: unknown) => {
+      console.warn("Could not prepare the puzzle scene.", error);
+    });
+  }
 
   private handleCustomLevel = () => {
     const file = this.customInput.files?.[0];
     if (!file) return;
-    void this.navigator.navigateWhenReady("customPuzzle", file);
+    void SceneManager.current.loadScene("customPuzzle", file);
   };
 
   private async prepareMenu(): Promise<void> {
     const request = ++this.menuRequest;
+    SceneManager.current.discardPreparedScene();
     this.playButton.disabled = true;
     if (levelModeStore.current === "casual") {
       this.preparedLevel = null;
       this.preparedLevelId = null;
       this.renderCasualProgress();
+      this.preparePuzzleScene({
+        mode: "casual",
+        offlineLevelIndex: offlineLevelStore.currentLevel,
+      });
       void levelProgressStore.load().then((progress) => {
-        if (this.destroyed || request !== this.menuRequest) return;
+        if (this.isDestroyed || request !== this.menuRequest) return;
         this.achievementsPanel.update(
           progress,
           offlineLevelStore.currentLevel,
@@ -209,7 +229,7 @@ export class MainMenuScene extends BaseScene {
     }
 
     const progress = await levelProgressStore.load();
-    if (this.destroyed || request !== this.menuRequest) return;
+    if (this.isDestroyed || request !== this.menuRequest) return;
     this.achievementsPanel.update(progress, offlineLevelStore.currentLevel);
     this.preparedLevelId = progress.currentLevel;
     const forcedOffline = offlineLevelStore.isDebugForced;
@@ -227,8 +247,15 @@ export class MainMenuScene extends BaseScene {
           )
           .catch(() => null);
     const level = await this.preparedLevel;
-    if (this.destroyed || request !== this.menuRequest) return;
+    if (this.isDestroyed || request !== this.menuRequest) return;
     this.renderChallengeProgress(progress, level !== null);
+    if (level) {
+      this.preparePuzzleScene({
+        mode: "challenge",
+        currentLevelId: this.preparedLevelId ?? level.id,
+        preparedLevel: level,
+      });
+    }
   }
 
   private renderCasualProgress(): void {
@@ -343,7 +370,7 @@ export class MainMenuScene extends BaseScene {
   };
 
   private showInitialPanel = (): void => {
-    if (this.destroyed) return;
+    if (this.isDestroyed) return;
     if (!levelModeStore.hasSeenHowToPlay) {
       levelModeStore.markHowToPlaySeen();
       this.howToPlayPanel.open();
@@ -353,7 +380,7 @@ export class MainMenuScene extends BaseScene {
   };
 
   private showChallengeUnlockNotice = (): void => {
-    if (this.destroyed || !levelModeStore.shouldShowChallengeUnlockNotice)
+    if (this.isDestroyed || !levelModeStore.shouldShowChallengeUnlockNotice)
       return;
     this.challengeUnlockPanel.open();
   };
@@ -377,13 +404,13 @@ export class MainMenuScene extends BaseScene {
   }
 
   onDebugDeviceProfileChanged(): void {
-    this.navigator.refreshHeader();
+    AppHeader.current?.refresh();
     this.howToPlayPanel.updatePlatform(deviceCapabilities.uiPlatform);
     this.menuPreparation = this.prepareMenu();
   }
 
   protected override onDestroy(): void {
-    this.destroyed = true;
+    super.onDestroy();
     this.motion.revert();
     this.accountPanel.destroy();
     this.achievementsPanel.destroy();
@@ -403,6 +430,5 @@ export class MainMenuScene extends BaseScene {
       NetworkEventDefinitions.StatusChanged,
       this.handleConnectivityChange,
     );
-    this.root.replaceChildren();
   }
 }

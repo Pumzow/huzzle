@@ -1,62 +1,47 @@
-import {
-  AdsEventDefinitions,
-  AdsManager,
-  NetworkEventDefinitions,
-  NetworkStatusManager,
-  eventsManager,
-  type NetworkStatusChangedPayload,
-} from "@pumzow/game-engine";
+import * as Engine from "@pumzow/game-engine";
 import type { SceneConfiguration } from "../types/sceneConfigTypes";
-import type { Scene, SceneNavigator } from "../types/sceneTypes";
+import { AppHeader } from "../components/common/appHeader";
+import { triggerBackgroundReaction } from "../effects/ambientEffects";
+import type { SceneRoute } from "../types/sceneTypes";
 
-export abstract class BaseScene implements Scene {
-  protected readonly root: HTMLElement;
-  protected readonly navigator: SceneNavigator;
-
-  private readonly showBanner: boolean;
-  private baseDestroyed = false;
-
-  protected constructor(
-    root: HTMLElement,
-    navigator: SceneNavigator,
-    sceneConfig: SceneConfiguration,
-  ) {
-    this.root = root;
-    this.navigator = navigator;
-    this.showBanner = sceneConfig.ads.showBanner;
-
-    eventsManager.on(
-      AdsEventDefinitions.InitializationFinished,
+export abstract class BaseScene<
+  Config extends SceneConfiguration = SceneConfiguration,
+> extends Engine.Prefabs.BaseScene<SceneRoute, Config> {
+  override onEnter(): void {
+    if (this.isActive) return;
+    super.onEnter();
+    if (!this.isActive) return;
+    Engine.eventsManager.on(
+      Engine.AdsEventDefinitions.InitializationFinished,
       this.updateBannerVisibility,
     );
-    eventsManager.on(
-      NetworkEventDefinitions.StatusChanged,
+    Engine.eventsManager.on(
+      Engine.NetworkEventDefinitions.StatusChanged,
       this.handleNetworkStatusChanged,
     );
+    AppHeader.current?.setScene(this.config.sceneName);
+    triggerBackgroundReaction("scene");
     this.updateBannerVisibility();
   }
 
-  destroy(): void {
-    if (this.baseDestroyed) return;
-    this.baseDestroyed = true;
-    eventsManager.off(
-      AdsEventDefinitions.InitializationFinished,
+  protected override onDestroy(): void {
+    Engine.eventsManager.off(
+      Engine.AdsEventDefinitions.InitializationFinished,
       this.updateBannerVisibility,
     );
-    eventsManager.off(
-      NetworkEventDefinitions.StatusChanged,
+    Engine.eventsManager.off(
+      Engine.NetworkEventDefinitions.StatusChanged,
       this.handleNetworkStatusChanged,
     );
-    this.onDestroy();
+    super.onDestroy();
   }
-
-  protected abstract onDestroy(): void;
 
   private handleNetworkStatusChanged = ({
     isOnline,
-  }: NetworkStatusChangedPayload): void => {
-    if (isOnline && AdsManager.initialized) {
-      void AdsManager.current.prepare().then(
+  }: Engine.Types.NetworkStatusChangedPayload): void => {
+    if (!this.isActive) return;
+    if (isOnline && Engine.AdsManager.initialized) {
+      void Engine.AdsManager.current.prepare().then(
         this.updateBannerVisibility,
         this.updateBannerVisibility,
       );
@@ -66,9 +51,11 @@ export abstract class BaseScene implements Scene {
   };
 
   private updateBannerVisibility = (): void => {
-    if (this.baseDestroyed || !AdsManager.initialized) return;
-    const online = NetworkStatusManager.initialized &&
-      NetworkStatusManager.current.isOnline;
-    void AdsManager.current.setBannerVisible(this.showBanner && online);
+    if (!this.isActive || !Engine.AdsManager.initialized) return;
+    const online = Engine.NetworkStatusManager.initialized &&
+      Engine.NetworkStatusManager.current.isOnline;
+    void Engine.AdsManager.current.setBannerVisible(
+      this.config.ads.showBanner && online,
+    );
   };
 }
