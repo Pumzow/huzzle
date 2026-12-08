@@ -1,4 +1,4 @@
-import { loadImage } from "./imageProcessor";
+import { loadImageFromUrl } from "@pumzow/game-engine";
 import type { LoadedLevel, LevelSelectionMode } from "../types/levelTypes";
 
 type LevelManifest = {
@@ -130,7 +130,7 @@ export async function loadLevelImage(
 
   const fetcher = dependencies.fetcher ?? fetch;
   const random = dependencies.random ?? Math.random;
-  const preloadImage = dependencies.preloadImage ?? loadImage;
+  const preloadImage = dependencies.preloadImage ?? loadImageFromUrl;
   const response = await fetcher(levelsUrl, { cache: "no-cache", signal });
   if (!response.ok) throw new Error(`Unable to load puzzle levels (${response.status}).`);
 

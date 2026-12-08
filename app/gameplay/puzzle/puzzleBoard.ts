@@ -1,6 +1,9 @@
 import { Application, Container, Texture } from "pixi.js";
+import {
+  createCroppedResizedCanvas,
+  loadImageFromUrl,
+} from "@pumzow/game-engine";
 import { gameConfig } from "../../config/gameConfig";
-import { loadImage, normalizeImage } from "../../systems/imageProcessor";
 import { shuffledSlots } from "../../systems/puzzleLogic";
 import { PuzzleBoardOptions } from "../../types/gameTypes";
 import {
@@ -112,7 +115,7 @@ function mountPuzzleBoard(
     resizeObserver.observe(host);
     resizeRenderer();
 
-    const image = await loadImage(imageUrl);
+    const image = await loadImageFromUrl(imageUrl);
     if (disposed || !app) return;
     resizeRenderer();
 
@@ -121,7 +124,11 @@ function mountPuzzleBoard(
     const textureWidth = isCard
       ? Math.round(textureHeight * cardAspectRatio)
       : textureHeight;
-    const normalizedImage = normalizeImage(image, textureWidth, textureHeight);
+    const normalizedImage = createCroppedResizedCanvas(
+      image,
+      textureWidth,
+      textureHeight,
+    );
     const baseTexture = Texture.from(normalizedImage);
     const width = app.screen.width;
     const height = app.screen.height;
