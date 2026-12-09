@@ -1,29 +1,30 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { huzzle } from "drygon-huzzle-rules";
 
 import { appConfig } from "../../app/config/appConfig";
 import { LevelProgressStore } from "../../app/services/levelProgressStore";
-
-function memoryStorage(initialLevel?: number, initialPoints = 0, weekStart?: string) {
-  const values = new Map<string, string>();
-  if (initialLevel !== undefined) {
-    values.set(
-      appConfig.platform.progressStorageKey,
-      initialPoints > 0 || weekStart
-        ? JSON.stringify({ currentLevel: initialLevel, points: initialPoints, weekStart })
-        : String(initialLevel),
-    );
-  }
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-  };
-}
+const storageValues = new Map<string, string>();
+const localStorageMock = {
+  getItem: (key: string) => storageValues.get(key) ?? null,
+  setItem: (key: string, value: string) => { storageValues.set(key, value); },
+  removeItem: (key: string) => { storageValues.delete(key); },
+};
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  value: { localStorage: localStorageMock, sessionStorage: localStorageMock },
+});
+beforeEach(() => storageValues.clear());
+afterAll(() => {
+  if (previousWindow)
+    Object.defineProperty(globalThis, "window", previousWindow);
+  else Reflect.deleteProperty(globalThis, "window");
+});
 
 describe("LevelProgressStore", () => {
   test("migrates legacy guest progress and awards points once", async () => {
     const expectedPoints = huzzle.utils.pointsForCompletion(2, 6, "card");
-    const storage = memoryStorage(2);
+    localStorageMock.setItem(appConfig.platform.progressStorageKey, "2");
     const store = new LevelProgressStore(
       {
         getHuzzleProgress: async () => ({ currentLevel: 0, points: 0 }),
@@ -31,7 +32,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => ({ currentLevel: 0, points: 0, pointsAwarded: 0 }),
       },
       { authenticationToken: null },
-      storage,
     );
 
     expect(await store.load()).toEqual({ currentLevel: 2, points: 0, totalPoints: 0, isCheater: false });
@@ -52,7 +52,6 @@ describe("LevelProgressStore", () => {
         },
       },
       { authenticationToken: "jwt" },
-      memoryStorage(),
     );
 
     expect(await store.load()).toEqual({ currentLevel: 4, points: 700, totalPoints: 700, isCheater: false });
@@ -62,6 +61,10 @@ describe("LevelProgressStore", () => {
 
   test("merges higher guest progress into the authenticated profile", async () => {
     const saved: Array<{ level: number; points: number; totalPoints: number }> = [];
+    localStorageMock.setItem(appConfig.platform.progressStorageKey, JSON.stringify({
+      currentLevel: 6,
+      points: 900,
+    }));
     const store = new LevelProgressStore(
       {
         getHuzzleProgress: async () => ({ currentLevel: 2, points: 500 }),
@@ -72,7 +75,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => ({ currentLevel: 0, points: 0, pointsAwarded: 0 }),
       },
       { authenticationToken: "jwt" },
-      memoryStorage(6, 900),
     );
 
     expect(await store.syncAuthenticated()).toEqual({ currentLevel: 6, points: 900, totalPoints: 900, isCheater: false });
@@ -80,6 +82,7 @@ describe("LevelProgressStore", () => {
   });
 
   test("keeps local progress available when server loading fails", async () => {
+    localStorageMock.setItem(appConfig.platform.progressStorageKey, "5");
     const store = new LevelProgressStore(
       {
         getHuzzleProgress: async () => { throw new Error("offline"); },
@@ -87,7 +90,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => { throw new Error("offline"); },
       },
       { authenticationToken: "jwt" },
-      memoryStorage(5),
     );
 
     expect(await store.load()).toEqual({ currentLevel: 5, points: 0, totalPoints: 0, isCheater: false });
@@ -95,6 +97,11 @@ describe("LevelProgressStore", () => {
   });
 
   test("resets local points on Monday while keeping level progress", async () => {
+    localStorageMock.setItem(appConfig.platform.progressStorageKey, JSON.stringify({
+      currentLevel: 8,
+      points: 1400,
+      weekStart: "2026-08-24",
+    }));
     const store = new LevelProgressStore(
       {
         getHuzzleProgress: async () => ({ currentLevel: 0, points: 0 }),
@@ -102,7 +109,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => ({ currentLevel: 0, points: 0, pointsAwarded: 0 }),
       },
       { authenticationToken: null },
-      memoryStorage(8, 1400, "2026-08-24"),
       () => new Date("2026-08-31T00:00:00.000Z"),
     );
 
@@ -122,7 +128,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => ({ currentLevel: 4, points: 700, totalPoints: 50_000, isCheater: true, pointsAwarded: 0 }),
       },
       { authenticationToken: "jwt" },
-      memoryStorage(),
     );
 
     expect(await store.load()).toEqual({ currentLevel: 3, points: 700, totalPoints: 50_000, isCheater: true });
@@ -130,6 +135,7 @@ describe("LevelProgressStore", () => {
   });
 
   test("waits for session restoration before choosing storage", async () => {
+    localStorageMock.setItem(appConfig.platform.progressStorageKey, "1");
     let restored = false;
     const session = {
       get authenticationToken() { return restored ? "jwt" : null; },
@@ -142,7 +148,6 @@ describe("LevelProgressStore", () => {
         completeHuzzleLevel: async () => ({ currentLevel: 0, points: 0, pointsAwarded: 0 }),
       },
       session,
-      memoryStorage(1),
     );
 
     expect(await store.load()).toEqual({ currentLevel: 7, points: 1200, totalPoints: 1200, isCheater: false });
@@ -151,7 +156,6 @@ describe("LevelProgressStore", () => {
   test("keeps debug progress in memory and away from authenticated APIs", async () => {
     let progressLoads = 0;
     let completions = 0;
-    let storageWrites = 0;
     const store = new LevelProgressStore(
       {
         getHuzzleProgress: async () => {
@@ -168,12 +172,6 @@ describe("LevelProgressStore", () => {
         },
       },
       { authenticationToken: "jwt" },
-      {
-        getItem: () => null,
-        setItem: () => {
-          storageWrites += 1;
-        },
-      },
     );
 
     expect(store.setDebugProgress(8, 900, true)).toEqual({
@@ -192,7 +190,7 @@ describe("LevelProgressStore", () => {
     });
     expect(progressLoads).toBe(0);
     expect(completions).toBe(0);
-    expect(storageWrites).toBe(0);
+    expect(localStorageMock.getItem(appConfig.platform.progressStorageKey)).toBeNull();
 
     store.clearDebugProgress();
     await store.load();

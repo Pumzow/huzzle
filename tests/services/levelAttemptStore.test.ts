@@ -1,16 +1,24 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 
 import { appConfig } from "../../app/config/appConfig";
 import { LevelAttemptStore, type LevelAttemptSnapshot } from "../../app/services/levelAttemptStore";
-
-function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-    removeItem: (key: string) => { values.delete(key); },
-  };
-}
+const storageValues = new Map<string, string>();
+const localStorageMock = {
+  getItem: (key: string) => storageValues.get(key) ?? null,
+  setItem: (key: string, value: string) => { storageValues.set(key, value); },
+  removeItem: (key: string) => { storageValues.delete(key); },
+};
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  value: { localStorage: localStorageMock, sessionStorage: localStorageMock },
+});
+beforeEach(() => storageValues.clear());
+afterAll(() => {
+  if (previousWindow)
+    Object.defineProperty(globalThis, "window", previousWindow);
+  else Reflect.deleteProperty(globalThis, "window");
+});
 
 const snapshot: LevelAttemptSnapshot = {
   version: 1,
@@ -29,7 +37,7 @@ const snapshot: LevelAttemptSnapshot = {
 
 describe("LevelAttemptStore", () => {
   test("restores only a matching valid level attempt", () => {
-    const store = new LevelAttemptStore(memoryStorage());
+    const store = new LevelAttemptStore();
     store.save(snapshot);
 
     expect(store.load(2, 4, "square")).toEqual(snapshot);
@@ -38,15 +46,14 @@ describe("LevelAttemptStore", () => {
   });
 
   test("rejects invalid tile permutations and clears snapshots", () => {
-    const storage = memoryStorage();
-    const store = new LevelAttemptStore(storage);
-    storage.setItem(appConfig.levels.attemptStorageKey, JSON.stringify({
+    const store = new LevelAttemptStore();
+    localStorageMock.setItem(appConfig.levels.attemptStorageKey, JSON.stringify({
       ...snapshot,
       slots: Array(16).fill(0),
     }));
 
     expect(store.load(2, 4, "square")).toBeNull();
     store.clear();
-    expect(storage.getItem(appConfig.levels.attemptStorageKey)).toBeNull();
+    expect(localStorageMock.getItem(appConfig.levels.attemptStorageKey)).toBeNull();
   });
 });

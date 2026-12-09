@@ -219,7 +219,7 @@
 
     "@pixi/colord": ["@pixi/colord@2.9.6", "", {}, "sha512-nezytU2pw587fQstUu1AsJZDVEynjskwOL+kibwcdxsMBFqPsFFNA7xl0ii/gXuDi6M0xj3mfRJj8pBSc2jCfA=="],
 
-    "@pumzow/game-engine": ["@pumzow/game-engine@./vendor/pumzow-game-engine-0.1.7.tgz", {}, "sha512-Tr8SQrk2TdV/czYXG8XmhWe87KfanlhD4gNPRB/fKKp5fWHWHfcwoNy0/G9yWPTPM6+WgO35Sxqiqu+yG1g6dQ=="],
+    "@pumzow/game-engine": ["@pumzow/game-engine@./vendor/pumzow-game-engine-0.1.7.tgz", {}, "sha512-EYxbGXEVXSTUvDTAYsGSbUKhiOEy/Gn6bHVQ6F/a9ozkKVmQ0Q2D4hO4fPUwWr7wv3dYf5tI7JV77jLcE9N7RA=="],
 
     "@rdlabo/capacitor-docgen": ["@rdlabo/capacitor-docgen@0.4.1", "", { "dependencies": { "colorette": "^2.0.20", "github-slugger": "^1.5.0", "minimist": "^1.2.8", "typescript": "~4.2.4" }, "bin": { "docgen": "bin/docgen" } }, "sha512-zUB0lwha4Omqyr5URy/QaFjP6Gh2xxTKAFI0MClqrmUxQwmV8c84+wGvqAoWPCzg4jk1MsU6oiRVuTkUV7xseA=="],
 

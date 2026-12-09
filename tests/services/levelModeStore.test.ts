@@ -1,14 +1,23 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { appConfig } from "../../app/config/appConfig";
 import { LevelModeStore } from "../../app/services/levelModeStore";
-
-function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-  };
-}
+const storageValues = new Map<string, string>();
+const localStorageMock = {
+  getItem: (key: string) => storageValues.get(key) ?? null,
+  setItem: (key: string, value: string) => { storageValues.set(key, value); },
+  removeItem: (key: string) => { storageValues.delete(key); },
+};
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  value: { localStorage: localStorageMock, sessionStorage: localStorageMock },
+});
+beforeEach(() => storageValues.clear());
+afterAll(() => {
+  if (previousWindow)
+    Object.defineProperty(globalThis, "window", previousWindow);
+  else Reflect.deleteProperty(globalThis, "window");
+});
 
 const config = {
   default: "casual" as const,
@@ -21,7 +30,7 @@ const config = {
 describe("LevelModeStore", () => {
   test("unlocks Challenge after the configured number of Casual levels", () => {
     const progress = { currentLevel: 0 };
-    const store = new LevelModeStore(memoryStorage(), progress, config);
+    const store = new LevelModeStore(progress, config);
 
     expect(store.current).toBe("casual");
     expect(store.challengeUnlockProgress).toBe(0);
@@ -35,24 +44,23 @@ describe("LevelModeStore", () => {
   });
 
   test("persists mode selection and one-time onboarding notices", () => {
-    const storage = memoryStorage();
     const progress = { currentLevel: 3 };
-    const store = new LevelModeStore(storage, progress, config);
+    const store = new LevelModeStore(progress, config);
 
     store.select("challenge");
     store.markHowToPlaySeen();
     store.markChallengeUnlockNoticeSeen();
 
-    const restored = new LevelModeStore(storage, progress, config);
+    const restored = new LevelModeStore(progress, config);
     expect(restored.current).toBe("challenge");
     expect(restored.hasSeenHowToPlay).toBe(true);
     expect(restored.shouldShowChallengeUnlockNotice).toBe(false);
-    expect(storage.getItem(appConfig.levels.modeStorageKey)).toBe("challenge");
+    expect(localStorageMock.getItem(appConfig.levels.modeStorageKey)).toBe("challenge");
   });
 
   test("reports a pending unlock notice only after Challenge is available", () => {
     const progress = { currentLevel: 2 };
-    const store = new LevelModeStore(memoryStorage(), progress, config);
+    const store = new LevelModeStore(progress, config);
 
     expect(store.shouldShowChallengeUnlockNotice).toBe(false);
     progress.currentLevel = 3;

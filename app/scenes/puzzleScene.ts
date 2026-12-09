@@ -1,5 +1,5 @@
 import { huzzle } from "drygon-huzzle-rules";
-import { AdsEventDefinitions, AdsManager, GameTimer, NetworkStatusManager, SceneManager, eventsManager, wait } from "@pumzow/game-engine";
+import { AdsEventDefinitions, AdsManager, GameTimer, HapticController, NetworkStatusManager, SceneManager, eventsManager, wait } from "@pumzow/game-engine";
 import type { Bounds } from "@pumzow/game-engine";
 import { Capacitor } from "@capacitor/core";
 import { appConfig } from "../config/appConfig";
@@ -36,7 +36,6 @@ import type {
   PuzzleSceneOptions,
 } from "../types/puzzleSceneTypes";
 import { eventDefinitions } from "../events/gameEventDefinitions";
-import { hapticController } from "../systems/hapticController";
 import { levelModeStore } from "../services/levelModeStore";
 import { BaseScene } from "./baseScene";
 
@@ -561,7 +560,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
           connectedTileCount,
         });
         const haptics = gameConfig.haptics;
-        void hapticController.play({
+        void HapticController.current?.play({
           duration:
             connectedTileCount >= haptics.largeConnection.minimumTiles
               ? haptics.largeConnection.duration
@@ -621,12 +620,12 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
   }
 
   private async playCompletionHaptic(perfect: boolean): Promise<void> {
-    if (!hapticController.isEnabled() || !hapticController.isAvailable())
-      return;
-    await hapticController.play(gameConfig.haptics.completion);
-    if (!perfect) return;
+    const controller = HapticController.current;
+    if (!controller) return;
+    const played = await controller.play(gameConfig.haptics.completion);
+    if (!played || !perfect) return;
     await wait(gameConfig.haptics.perfectCompletion.delay);
-    await hapticController.play({
+    await controller.play({
       duration: gameConfig.haptics.perfectCompletion.duration,
     });
   }

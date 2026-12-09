@@ -8,7 +8,7 @@ import type {
   PlayerProgress,
 } from "../types/progressTypes";
 import { platformSession } from "./platformSession";
-import { storage as gameStorage } from "./storage";
+import { storageController } from "@pumzow/game-engine";
 
 type ProgressApi = {
   getHuzzleProgress(token: string): Promise<HuzzleProgress>;
@@ -26,8 +26,6 @@ type ProgressSession = {
   readonly authenticationToken: string | null;
   whenReady?(): Promise<void>;
 };
-
-type ProgressStorage = Pick<Storage, "getItem" | "setItem">;
 
 type StoredPlayerProgress = PlayerProgress & {
   weekStart: string;
@@ -72,7 +70,6 @@ export class LevelProgressStore {
   constructor(
     private readonly api: ProgressApi = platformApi,
     private readonly session: ProgressSession = platformSession,
-    private readonly storage: ProgressStorage | null = gameStorage.local,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -214,9 +211,8 @@ export class LevelProgressStore {
 
   private readLocal(): StoredPlayerProgress {
     const weekStart = currentUtcWeekStart(this.now());
-    if (!this.storage) return { currentLevel: 0, points: 0, totalPoints: 0, isCheater: false, weekStart };
     try {
-      const stored = this.storage.getItem(appConfig.platform.progressStorageKey);
+      const stored = storageController.getValue(appConfig.platform.progressStorageKey);
       if (!stored) return { currentLevel: 0, points: 0, totalPoints: 0, isCheater: false, weekStart };
       const legacyLevel = Number(stored);
       if (Number.isFinite(legacyLevel)) {
@@ -240,7 +236,7 @@ export class LevelProgressStore {
 
   private writeLocal(progress: PlayerProgress): void {
     try {
-      this.storage?.setItem(appConfig.platform.progressStorageKey, JSON.stringify({
+      storageController.setValue(appConfig.platform.progressStorageKey, JSON.stringify({
         ...progress,
         weekStart: currentUtcWeekStart(this.now()),
       }));

@@ -1,4 +1,5 @@
-import { hapticController } from "../../systems/hapticController";
+import { HapticController, storageController } from "@pumzow/game-engine";
+import { appConfig } from "../../config/appConfig";
 import { gameConfig } from "../../config/gameConfig";
 import { themeManager } from "../../systems/themeManager";
 import { soundManager } from "../../systems/soundManager";
@@ -63,7 +64,7 @@ export class PreferencesControls {
   private theme = themeManager.current;
   private musicVolume: number;
   private sfxVolume: number;
-  private hapticsEnabled = hapticController.isEnabled();
+  private hapticsEnabled = HapticController.current?.isEnabled ?? false;
   private readonly musicControl: HTMLElement;
   private readonly sfxControl: HTMLElement;
   private readonly musicInput: HTMLInputElement;
@@ -108,7 +109,7 @@ export class PreferencesControls {
     this.theme = themeManager.current;
     this.musicVolume = this.channelVolume("soundtrack");
     this.sfxVolume = this.channelVolume("sfx");
-    this.hapticsEnabled = hapticController.isEnabled();
+    this.hapticsEnabled = HapticController.current?.isEnabled ?? false;
     this.render();
   }
 
@@ -215,9 +216,16 @@ export class PreferencesControls {
   };
 
   private toggleHaptics = () => {
-    this.hapticsEnabled = hapticController.toggleEnabled();
+    const controller = HapticController.current;
+    if (!controller) return;
+    this.hapticsEnabled = !controller.isEnabled;
+    controller.toggle(this.hapticsEnabled);
+    storageController.setValue(
+      appConfig.haptics.storageKey,
+      String(this.hapticsEnabled),
+    );
     if (this.hapticsEnabled) {
-      void hapticController.play(gameConfig.haptics.connection);
+      void controller.play(gameConfig.haptics.connection);
     }
     this.renderHapticsButton();
   };
@@ -231,7 +239,7 @@ export class PreferencesControls {
     this.renderAudioControl(this.musicControl, this.musicInput, this.musicContent, "soundtrack", "Soundtrack", this.musicVolume);
     this.renderAudioControl(this.sfxControl, this.sfxInput, this.sfxContent, "sfx", "Sound effects", this.sfxVolume);
     this.renderThemeButton();
-    this.hapticsButton.hidden = !hapticController.isAvailable();
+    this.hapticsButton.hidden = !HapticController.current;
     this.renderHapticsButton();
   }
 

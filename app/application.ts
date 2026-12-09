@@ -1,5 +1,6 @@
 import { appConfig, resolveAssetPath } from "./config/appConfig";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Haptics } from "@capacitor/haptics";
 import {
   AdsEventDefinitions,
   AdsManager,
@@ -7,11 +8,14 @@ import {
   InterstitialAdController,
   RewardedAdController,
   NetworkStatusManager,
+  HapticController,
   SceneEventDefinitions,
   SceneManager,
   ResizeManager,
   SystemBarsManager,
   eventsManager,
+  storageController,
+  toMilliseconds,
   type AdsAdapter,
   type SceneLifecyclePayload,
   type SystemBarStyle,
@@ -53,6 +57,7 @@ export class Application {
   private started = false;
 
   constructor(private readonly root: HTMLElement) {
+    this.initializeHapticController();
     root.innerHTML = `${appHeaderMarkup()}<div class="scene-host"></div>`;
     this.sceneRoot = root.querySelector<HTMLElement>(".scene-host")!;
     this.header = new AppHeader(root, () => {
@@ -117,6 +122,7 @@ export class Application {
       this.cleanupVisualEffects();
       this.root.replaceChildren();
       if (NetworkStatusManager.initialized) NetworkStatusManager.current.destroy();
+      HapticController.current?.destroy();
       this.debugPanel?.destroy();
       this.gameAudioController.destroy();
       if (AdsManager.initialized) AdsManager.current.destroy();
@@ -152,6 +158,20 @@ export class Application {
       console.error("[Application] Unable to destroy cleanly.", error);
     });
   };
+
+  private initializeHapticController(): void {
+    if (!Capacitor.isNativePlatform()) return;
+    const storedPreference = storageController.getValue(appConfig.haptics.storageKey);
+    const initiallyEnabled = storedPreference === "true" || storedPreference === "false"
+      ? storedPreference === "true"
+      : appConfig.haptics.initiallyEnabled;
+
+    const controller = new HapticController({
+      vibrate: ({ duration }) =>
+        Haptics.vibrate({ duration: toMilliseconds(duration) }),
+    });
+    controller.toggle(initiallyEnabled);
+  }
 
   private async initializeAds(): Promise<void> {
     try {

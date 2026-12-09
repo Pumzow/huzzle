@@ -1,8 +1,7 @@
 import { gsap } from "gsap";
-import { SystemBarsManager } from "@pumzow/game-engine";
+import { storageController, SystemBarsManager } from "@pumzow/game-engine";
 import { appConfig } from "../config/appConfig";
 import { gameConfig } from "../config/gameConfig";
-import { storage } from "../services/storage";
 import { Theme } from "../types/gameTypes";
 import { prefersReducedMotion } from "../effects/reducedMotion";
 import { shouldAnimateThemeTransition } from "../utils/deviceCapabilities";
@@ -35,12 +34,8 @@ const themeColorProperties = [
 function preferredTheme(): Theme {
   if (typeof window === "undefined")
     return appConfig.theme.default === "dark" ? "dark" : "light";
-  try {
-    const stored = storage.local?.getItem(appConfig.theme.storageKey);
-    if (stored === "light" || stored === "dark") return stored;
-  } catch {
-    // Fall back to the configured or system theme when storage is unavailable.
-  }
+  const stored = storageController.getValue(appConfig.theme.storageKey);
+  if (stored === "light" || stored === "dark") return stored;
   if (appConfig.theme.default !== "system") return appConfig.theme.default;
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
@@ -62,11 +57,7 @@ class ThemeManager {
   toggle(_origin?: HTMLElement): Theme {
     void _origin;
     this.theme = this.theme === "light" ? "dark" : "light";
-    try {
-      storage.local?.setItem(appConfig.theme.storageKey, this.theme);
-    } catch {
-      // Theme selection still works for this session when storage is unavailable.
-    }
+    storageController.setValue(appConfig.theme.storageKey, this.theme);
     const root = document.documentElement;
     if (
       !shouldAnimateThemeTransition(

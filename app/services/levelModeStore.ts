@@ -2,9 +2,7 @@ import { appConfig } from "../config/appConfig";
 import { mainMenuSceneConfig } from "../config/scenes/mainMenuSceneConfig";
 import type { LevelMode } from "../types/levelModeTypes";
 import { offlineLevelStore } from "./offlineLevelStore";
-import { storage as gameStorage } from "./storage";
-
-type ModeStorage = Pick<Storage, "getItem" | "setItem">;
+import { storageController } from "@pumzow/game-engine";
 
 type CasualProgress = {
   readonly currentLevel: number;
@@ -28,7 +26,6 @@ export class LevelModeStore {
   private challengeUnlockNoticeSeen = false;
 
   constructor(
-    private readonly storage: ModeStorage | null = gameStorage.local,
     private readonly casualProgress: CasualProgress = offlineLevelStore,
     private readonly config: ModeConfig = mainMenuSceneConfig.modes,
   ) {
@@ -108,37 +105,20 @@ export class LevelModeStore {
   }
 
   private readMode(): LevelMode {
-    try {
-      const stored = this.storage?.getItem(appConfig.levels.modeStorageKey);
-      if (isLevelMode(stored)) return stored;
-    } catch {
-      // Use the configured default when local storage is unavailable.
-    }
-    return this.config.default;
+    const stored = storageController.getValue(appConfig.levels.modeStorageKey);
+    return isLevelMode(stored) ? stored : this.config.default;
   }
 
   private persistMode(): void {
-    try {
-      this.storage?.setItem(appConfig.levels.modeStorageKey, this.mode);
-    } catch {
-      // The selected mode remains active for this session.
-    }
+    storageController.setValue(appConfig.levels.modeStorageKey, this.mode);
   }
 
   private readFlag(key: string): boolean {
-    try {
-      return this.storage?.getItem(key) === "true";
-    } catch {
-      return false;
-    }
+    return storageController.getValue(key) === "true";
   }
 
   private writeFlag(key: string): void {
-    try {
-      this.storage?.setItem(key, "true");
-    } catch {
-      // The panel can still be dismissed for the active session.
-    }
+    storageController.setValue(key, "true");
   }
 
   private applyMode(): void {

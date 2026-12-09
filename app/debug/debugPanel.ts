@@ -2,7 +2,7 @@ import type { ActiveSoundSnapshot } from "@pumzow/game-engine";
 import { gameConfig } from "../config/gameConfig";
 import { levelProgressStore } from "../services/levelProgressStore";
 import { offlineLevelStore } from "../services/offlineLevelStore";
-import { storage } from "../services/storage";
+import { storageController } from "@pumzow/game-engine";
 import { soundManager } from "../systems/soundManager";
 import type { HuzzleAudioBackend } from "../systems/huzzleAudioBackend";
 import type { DebugSceneTarget } from "../types/debugTypes";
@@ -290,25 +290,17 @@ export class DebugPanel {
   }
 
   private saveTriggerPosition(): void {
-    try {
-      storage.local?.setItem(
-        debugTriggerTopKey,
-        String(Math.round(this.trigger.getBoundingClientRect().top)),
-      );
-    } catch {
-      // Debug placement persistence is optional.
-    }
+    storageController.setValue(
+      debugTriggerTopKey,
+      String(Math.round(this.trigger.getBoundingClientRect().top)),
+    );
   }
 
   private restoreTriggerPosition(): void {
-    try {
-      const storedTop = storage.local?.getItem(debugTriggerTopKey);
-      if (storedTop === null) return;
-      const savedTop = Number(storedTop);
-      if (Number.isFinite(savedTop)) this.setTriggerTop(savedTop);
-    } catch {
-      // Keep the default CSS position when storage is unavailable.
-    }
+    const storedTop = storageController.getValue(debugTriggerTopKey);
+    if (storedTop === null) return;
+    const savedTop = Number(storedTop);
+    if (Number.isFinite(savedTop)) this.setTriggerTop(savedTop);
   }
 
   private constrainTriggerPosition = () => {
