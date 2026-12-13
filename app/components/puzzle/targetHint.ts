@@ -74,7 +74,7 @@ export class TargetHint {
     this.button.setPointerCapture(event.pointerId);
     window.addEventListener("pointerup", this.handlePointerEnd, true);
     window.addEventListener("pointercancel", this.handlePointerEnd, true);
-    void this.unlockForPointer(event.pointerId);
+    this.unlockForPointer(event.pointerId);
   };
 
   private async unlockForPointer(pointerId: number): Promise<void> {
@@ -115,7 +115,7 @@ export class TargetHint {
       return;
     event.preventDefault();
     this.keyboardActive = true;
-    void this.unlockForKeyboard();
+    this.unlockForKeyboard();
   };
 
   private async unlockForKeyboard(): Promise<void> {

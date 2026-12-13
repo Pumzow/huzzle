@@ -6,8 +6,9 @@ import { createPuzzleBoardGeometry } from "../../app/gameplay/puzzle/puzzleBoard
 import type { PuzzleProgress } from "../../app/types/gameTypes";
 import type { PuzzleTile } from "../../app/gameplay/puzzle/puzzleBoardTypes";
 
-test("cancelling an interrupted drag restores tile interaction", () => {
-  let pointerDown: ((event: FederatedPointerEvent) => void) | undefined;
+test("allows only one tile drag at a time and restores interaction after cancellation", () => {
+  let firstPointerDown: ((event: FederatedPointerEvent) => void) | undefined;
+  let secondPointerDown: ((event: FederatedPointerEvent) => void) | undefined;
   let returnedToBoard = 0;
   let movedToDragLayer = 0;
   let reported = 0;
@@ -20,28 +21,43 @@ test("cancelling an interrupted drag restores tile interaction", () => {
       if (capturedPointer === pointerId) capturedPointer = null;
     },
   };
-  const view = {
+  const firstView = {
     x: 12,
     y: 24,
     cursor: "grab",
     on: (event: string, handler: (pointerEvent: FederatedPointerEvent) => void) => {
-      if (event === "pointerdown") pointerDown = handler;
+      if (event === "pointerdown") firstPointerDown = handler;
     },
   } as unknown as Container;
-  const tile = {
+  const firstTile = {
     row: 0,
     col: 0,
     group: 0,
     slot: 0,
-    view,
+    view: firstView,
+  } as PuzzleTile;
+  const secondView = {
+    x: 48,
+    y: 24,
+    cursor: "grab",
+    on: (event: string, handler: (pointerEvent: FederatedPointerEvent) => void) => {
+      if (event === "pointerdown") secondPointerDown = handler;
+    },
+  } as unknown as Container;
+  const secondTile = {
+    row: 0,
+    col: 1,
+    group: 1,
+    slot: 1,
+    view: secondView,
   } as PuzzleTile;
 
   const interaction = new PuzzleBoardInteraction({
     stage: {} as Container,
     tileLayer: { addChild: () => { returnedToBoard += 1; } } as unknown as Container,
     dragLayer: { addChild: () => { movedToDragLayer += 1; } } as unknown as Container,
-    tiles: [tile],
-    occupancy: [tile, undefined, undefined, undefined],
+    tiles: [firstTile, secondTile],
+    occupancy: [firstTile, secondTile, undefined, undefined],
     gridSize: 2,
     initialSlots: [0, 1, 2, 3],
     random: Math.random,
@@ -67,7 +83,7 @@ test("cancelling an interrupted drag restores tile interaction", () => {
       },
     } as never,
     connections: {
-      membersFor: () => [tile],
+      membersFor: (tile: PuzzleTile) => [tile],
       recompute: () => ({ groups: 1, won: false }),
       markReported: () => undefined,
     } as never,
@@ -75,25 +91,35 @@ test("cancelling an interrupted drag restores tile interaction", () => {
     onStart: () => undefined,
     onTilePickedUp: () => { pickups += 1; },
   });
-  interaction.bindTile(tile);
+  interaction.bindTile(firstTile);
+  interaction.bindTile(secondTile);
 
-  pointerDown?.({
+  firstPointerDown?.({
     pointerId: 1,
     global: { x: 20, y: 30 },
     nativeEvent: { target: pointerCaptureTarget },
   } as unknown as FederatedPointerEvent);
-  expect(view.cursor).toBe("grabbing");
+  expect(firstView.cursor).toBe("grabbing");
   expect(capturedPointer).toBe(1);
   expect(pickups).toBe(1);
+
+  secondPointerDown?.({
+    pointerId: 2,
+    global: { x: 55, y: 30 },
+  } as FederatedPointerEvent);
+  expect(secondView.cursor).toBe("grab");
+  expect(capturedPointer).toBe(1);
+  expect(pickups).toBe(1);
+
   interaction.cancelActiveDrags();
 
-  expect(view.cursor).toBe("grab");
+  expect(firstView.cursor).toBe("grab");
   expect(capturedPointer).toBeNull();
   expect(returnedToBoard).toBe(1);
   expect(reported).toBe(1);
 
-  pointerDown?.({ pointerId: 2, global: { x: 25, y: 35 } } as FederatedPointerEvent);
-  expect(view.cursor).toBe("grabbing");
+  firstPointerDown?.({ pointerId: 3, global: { x: 25, y: 35 } } as FederatedPointerEvent);
+  expect(firstView.cursor).toBe("grabbing");
   expect(movedToDragLayer).toBe(2);
   expect(pickups).toBe(2);
 });

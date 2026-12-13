@@ -10,9 +10,8 @@ export class OfflineLevelStore {
   private debugForced = false;
 
   get currentLevel(): number {
-    const raw = storageController.getValue(appConfig.levels.offlineProgressStorageKey);
-    if (raw !== null && raw !== undefined) {
-      const stored = Number(raw);
+    const stored = storageController.getNumber(appConfig.levels.offlineProgressStorageKey);
+    if (stored !== null) {
       if (validIndex(stored)) this.memoryIndex = stored;
     }
     return this.memoryIndex;
@@ -21,7 +20,7 @@ export class OfflineLevelStore {
   complete(levelIndex: number): number {
     const next = Math.max(this.currentLevel, Math.max(0, Math.trunc(levelIndex)) + 1);
     this.memoryIndex = next;
-    storageController.setValue(appConfig.levels.offlineProgressStorageKey, String(next));
+    storageController.setNumber(appConfig.levels.offlineProgressStorageKey, next);
     return next;
   }
 

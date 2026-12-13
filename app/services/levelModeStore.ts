@@ -105,20 +105,20 @@ export class LevelModeStore {
   }
 
   private readMode(): LevelMode {
-    const stored = storageController.getValue(appConfig.levels.modeStorageKey);
+    const stored = storageController.getString(appConfig.levels.modeStorageKey);
     return isLevelMode(stored) ? stored : this.config.default;
   }
 
   private persistMode(): void {
-    storageController.setValue(appConfig.levels.modeStorageKey, this.mode);
+    storageController.setString(appConfig.levels.modeStorageKey, this.mode);
   }
 
   private readFlag(key: string): boolean {
-    return storageController.getValue(key) === "true";
+    return storageController.getBoolean(key) ?? false;
   }
 
   private writeFlag(key: string): void {
-    storageController.setValue(key, "true");
+    storageController.setBoolean(key, true);
   }
 
   private applyMode(): void {

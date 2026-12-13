@@ -93,13 +93,25 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.saveCurrentAttempt();
     this.updateComponents();
   };
-  private readonly handleAdStarted = () => this.timer.pause();
-  private readonly handleAdFinished = () => this.timer.resume();
+  private settingsOpen = false;
+  private appPaused = typeof document !== "undefined" &&
+    (document.visibilityState !== "visible" ||
+      (!Capacitor.isNativePlatform() && !document.hasFocus()));
   private readonly handlePuzzleSettingsVisibilityChanged = ({
     isOpen,
   }: { isOpen: boolean }) => {
-    if (isOpen) this.timer.pause();
-    else this.timer.resume();
+    this.settingsOpen = isOpen;
+    this.syncTimerState();
+  };
+  private readonly handleGamePaused = () => {
+    this.appPaused = true;
+    this.board?.pause();
+    this.syncTimerState();
+  };
+  private readonly handleGameResumed = () => {
+    this.appPaused = false;
+    if (this.isActive) this.board?.resume();
+    this.syncTimerState();
   };
   private readonly levels: PuzzleLevelController | null;
   readonly ready: Promise<void>;
@@ -115,6 +127,8 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.resolveReady = resolve;
     });
     this.timer.addEventListener("change", this.handleTimerChange);
+    eventsManager.on(eventDefinitions.GamePaused, this.handleGamePaused);
+    eventsManager.on(eventDefinitions.GameResumed, this.handleGameResumed);
     this.levels = this.config.levels
       ? new PuzzleLevelController(this.config.levels)
       : null;
@@ -185,22 +199,28 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     }
 
     this.updateComponents();
-    void this.initializeBoard();
+    this.initializeBoard();
   }
 
   override onEnter(): void {
     if (this.options.mode) levelModeStore.select(this.options.mode);
     super.onEnter();
-    eventsManager.on(AdsEventDefinitions.AdStarted, this.handleAdStarted);
-    eventsManager.on(AdsEventDefinitions.AdFinished, this.handleAdFinished);
+    if (!this.isActive) return;
+    eventsManager.on(AdsEventDefinitions.AdStarted, this.syncTimerState);
+    eventsManager.on(AdsEventDefinitions.AdFinished, this.syncTimerState);
     eventsManager.on(
       eventDefinitions.PuzzleSettingsVisibilityChanged,
       this.handlePuzzleSettingsVisibilityChanged,
     );
+    this.appPaused = document.visibilityState !== "visible" ||
+      (!Capacitor.isNativePlatform() && !document.hasFocus());
+    if (this.appPaused) this.board?.pause();
+    else this.board?.resume();
     window.addEventListener("pagehide", this.handlePageHide, { once: true });
+    this.syncTimerState();
   }
 
-  override onResize(_width: number, _height: number): void {
+  override onResize(): void {
     this.layout.resize();
   }
 
@@ -238,7 +258,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       );
       const shouldRun = this.timer.started || elapsed > 0;
       this.timer.restore(elapsed, shouldRun);
-      this.timer.resume();
+      this.syncTimerState();
     }
     if (state.moves !== undefined && this.board?.applyDebugMoves(state.moves))
       return;
@@ -275,14 +295,14 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.progress = emptyProgress(this.gridSize);
     this.layout.updateBoardLayout(this.tileShape, this.gridSize);
     this.updateComponents();
-    void this.createBoard();
+    this.createBoard();
   }
 
   onDebugProgressChanged(progress: PlayerProgress): void {
     this.isCheater = progress.isCheater;
     if (!this.levels || this.levelId === progress.currentLevel) return;
     SceneManager.current.discardPreparedScene();
-    void SceneManager.current.loadScene("puzzle", {
+    SceneManager.current.loadScene("puzzle", {
       currentLevelId: progress.currentLevel,
     });
   }
@@ -292,7 +312,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       ? offlineLevelStore.currentLevel
       : undefined;
     SceneManager.current.discardPreparedScene();
-    void SceneManager.current.loadScene("puzzle", {
+    SceneManager.current.loadScene("puzzle", {
       currentLevelId: this.onlineResumeLevelId ?? this.levelId ?? undefined,
       offlineLevelIndex,
     });
@@ -300,7 +320,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
 
   onDebugDeviceProfileChanged(): void {
     SceneManager.current.discardPreparedScene();
-    void SceneManager.current.loadScene("puzzle", {
+    SceneManager.current.loadScene("puzzle", {
       currentLevelId: this.onlineResumeLevelId ?? this.levelId ?? undefined,
       offlineLevelIndex: this.offlineLevelIndex ?? undefined,
     });
@@ -341,7 +361,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       console.warn("Could not prepare the next puzzle scene.", error);
       return;
     }
-    void preparation.catch((error: unknown) => {
+    preparation.catch((error: unknown) => {
       console.warn("Could not prepare the next puzzle scene.", error);
     });
   }
@@ -550,8 +570,10 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
             ),
       onProgress: (progress) => this.handleProgress(progress),
       onStart: () => {
+        if (!this.isActive) return;
         this.hud?.completeIntro();
         this.timer.start();
+        this.syncTimerState();
       },
       onTilePickedUp: () => eventsManager.emit(eventDefinitions.TilePickedUp),
       onTilePlaced: () => eventsManager.emit(eventDefinitions.TilePlaced),
@@ -560,7 +582,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
           connectedTileCount,
         });
         const haptics = gameConfig.haptics;
-        void HapticController.current?.play({
+        HapticController.current?.play({
           duration:
             connectedTileCount >= haptics.largeConnection.minimumTiles
               ? haptics.largeConnection.duration
@@ -569,8 +591,9 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       },
       onReady: this.handleBoardReady,
     });
+    if (!this.isActive || this.appPaused) this.board.pause();
     this.restoredAttempt = null;
-    this.timer.resume();
+    this.syncTimerState();
   }
 
   private handleProgress(progress: PuzzleProgress): void {
@@ -585,7 +608,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
         stars: this.stars,
         perfect,
       });
-      void this.playCompletionHaptic(perfect);
+      this.playCompletionHaptic(perfect);
       this.targetHintVisible = false;
       this.attempts.clear();
       this.isCheater =
@@ -610,7 +633,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
         ? Promise.resolve()
         : this.saveCompletedLevel();
       this.nextLevelPreload = this.preloadNextLevel();
-      void this.prepareNextPuzzleScene().catch((error: unknown) => {
+      this.prepareNextPuzzleScene().catch((error: unknown) => {
         console.warn("Could not prepare the next puzzle scene.", error);
       });
     } else {
@@ -646,7 +669,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       this.board.applyDebugScenario(scenario.groups, scenario.moves);
       const elapsed = Math.max(0, this.timeLimit - scenario.timeRemaining);
       this.timer.restore(elapsed, elapsed > 0);
-      this.timer.resume();
+      this.syncTimerState();
       this.updateComponents();
     }
     if (
@@ -780,17 +803,35 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     this.isCheater = false;
     this.progress = emptyProgress(this.gridSize);
     this.updateComponents();
-    void this.createBoard();
+    this.createBoard();
   }
 
   private handleUpload(file: File): void {
     this.pendingImageFile = file;
   }
 
+  private readonly syncTimerState = (): void => {
+    const hasActiveAd = AdsManager.initialized && AdsManager.current.hasActiveAd;
+    if (
+      !this.isActive ||
+      this.appPaused ||
+      hasActiveAd ||
+      this.settingsOpen
+    ) {
+      this.timer.pause();
+      return;
+    }
+    this.timer.resume();
+  };
+
   private handlePageHide = () => this.destroy();
 
   override onExit(): void {
-    if (this.isActive) this.saveCurrentAttempt();
+    if (this.isActive) {
+      this.timer.pause();
+      this.saveCurrentAttempt();
+    }
+    this.board?.pause();
     super.onExit();
   }
 
@@ -799,12 +840,14 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
     if (this.isActive) this.saveCurrentAttempt();
     this.markReady();
     window.removeEventListener("pagehide", this.handlePageHide);
-    eventsManager.off(AdsEventDefinitions.AdStarted, this.handleAdStarted);
-    eventsManager.off(AdsEventDefinitions.AdFinished, this.handleAdFinished);
+    eventsManager.off(AdsEventDefinitions.AdStarted, this.syncTimerState);
+    eventsManager.off(AdsEventDefinitions.AdFinished, this.syncTimerState);
     eventsManager.off(
       eventDefinitions.PuzzleSettingsVisibilityChanged,
       this.handlePuzzleSettingsVisibilityChanged,
     );
+    eventsManager.off(eventDefinitions.GamePaused, this.handleGamePaused);
+    eventsManager.off(eventDefinitions.GameResumed, this.handleGameResumed);
     this.timer.removeEventListener("change", this.handleTimerChange);
     this.timer.destroy();
     this.hud?.destroy();

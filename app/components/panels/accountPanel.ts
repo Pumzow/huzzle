@@ -225,7 +225,7 @@ export class AccountPanel {
     this.playerPoints.textContent = "\u2026";
     this.playerTotalPoints.textContent = "\u2026";
     this.playerRank.textContent = "\u2026";
-    void this.renderProgress(progressRequest, state.user!);
+    this.renderProgress(progressRequest, state.user!);
   };
 
   private async renderProgress(

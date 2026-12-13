@@ -34,7 +34,7 @@ const themeColorProperties = [
 function preferredTheme(): Theme {
   if (typeof window === "undefined")
     return appConfig.theme.default === "dark" ? "dark" : "light";
-  const stored = storageController.getValue(appConfig.theme.storageKey);
+  const stored = storageController.getString(appConfig.theme.storageKey);
   if (stored === "light" || stored === "dark") return stored;
   if (appConfig.theme.default !== "system") return appConfig.theme.default;
   return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -54,10 +54,9 @@ class ThemeManager {
     return this.theme;
   }
 
-  toggle(_origin?: HTMLElement): Theme {
-    void _origin;
+  toggle(): Theme {
     this.theme = this.theme === "light" ? "dark" : "light";
-    storageController.setValue(appConfig.theme.storageKey, this.theme);
+    storageController.setString(appConfig.theme.storageKey, this.theme);
     const root = document.documentElement;
     if (
       !shouldAnimateThemeTransition(

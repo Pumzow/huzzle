@@ -195,7 +195,7 @@ export class MainMenuScene extends BaseScene<typeof mainMenuSceneConfig> {
       console.warn("Could not prepare the puzzle scene.", error);
       return;
     }
-    void preparation.catch((error: unknown) => {
+    preparation.catch((error: unknown) => {
       console.warn("Could not prepare the puzzle scene.", error);
     });
   }
@@ -203,7 +203,7 @@ export class MainMenuScene extends BaseScene<typeof mainMenuSceneConfig> {
   private handleCustomLevel = () => {
     const file = this.customInput.files?.[0];
     if (!file) return;
-    void SceneManager.current.loadScene("customPuzzle", file);
+    SceneManager.current.loadScene("customPuzzle", file);
   };
 
   private async prepareMenu(): Promise<void> {
@@ -218,7 +218,7 @@ export class MainMenuScene extends BaseScene<typeof mainMenuSceneConfig> {
         mode: "casual",
         offlineLevelIndex: offlineLevelStore.currentLevel,
       });
-      void levelProgressStore.load().then((progress) => {
+      levelProgressStore.load().then((progress) => {
         if (this.isDestroyed || request !== this.menuRequest) return;
         this.achievementsPanel.update(
           progress,

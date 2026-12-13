@@ -1,5 +1,5 @@
 import { gsap } from "gsap";
-import { AdsEventDefinitions, SceneManager, eventsManager, wait } from "@pumzow/game-engine";
+import { AdsEventDefinitions, SceneManager, SoundManager, eventsManager, wait } from "@pumzow/game-engine";
 import { brandMarkup } from "../components/common/brand";
 import { gameIntroSceneConfig } from "../config/scenes/gameIntroSceneConfig";
 import { prefersReducedMotion } from "../effects/reducedMotion";
@@ -59,7 +59,7 @@ export class GameIntroScene extends BaseScene<typeof gameIntroSceneConfig> {
       AdsEventDefinitions.InitializationFinished,
       this.handleAdsInitializationFinished,
     );
-    void this.prepare(prompt);
+    this.prepare(prompt);
   }
 
   private handleAdsInitializationFinished = () => {
@@ -68,6 +68,7 @@ export class GameIntroScene extends BaseScene<typeof gameIntroSceneConfig> {
 
   private async prepare(prompt: string): Promise<void> {
     await Promise.all([
+      SoundManager.current.waitForPreloads(),
       Promise.race([
         this.adsInitializationFinished,
         wait(gameIntroSceneConfig.maximumAdsWait),
@@ -96,7 +97,7 @@ export class GameIntroScene extends BaseScene<typeof gameIntroSceneConfig> {
     if (!this.interactiveReady || this.completed) return;
     this.completed = true;
     eventsManager.emit(eventDefinitions.GameEntered, { source: "intro" });
-    void SceneManager.current.loadScene("mainMenu");
+    SceneManager.current.loadScene("mainMenu");
   };
 
   protected override onDestroy(): void {

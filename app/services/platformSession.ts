@@ -89,7 +89,7 @@ export class PlatformSession {
   private persist(token: string, user: PlatformUser, entry: GameEntry): void {
     const stored: StoredSession = { token, user, profileId: entry.profile.id };
     this.token = token;
-    storageController.setValue(
+    storageController.setString(
       appConfig.platform.sessionStorageKey,
       JSON.stringify(stored),
       "session",
@@ -99,7 +99,7 @@ export class PlatformSession {
 
   private readStoredSession(): StoredSession | null {
     try {
-      const value = storageController.getValue(
+      const value = storageController.getString(
         appConfig.platform.sessionStorageKey,
         "session",
       );

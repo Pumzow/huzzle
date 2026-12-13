@@ -212,7 +212,7 @@ export class LevelProgressStore {
   private readLocal(): StoredPlayerProgress {
     const weekStart = currentUtcWeekStart(this.now());
     try {
-      const stored = storageController.getValue(appConfig.platform.progressStorageKey);
+      const stored = storageController.getString(appConfig.platform.progressStorageKey);
       if (!stored) return { currentLevel: 0, points: 0, totalPoints: 0, isCheater: false, weekStart };
       const legacyLevel = Number(stored);
       if (Number.isFinite(legacyLevel)) {
@@ -236,7 +236,7 @@ export class LevelProgressStore {
 
   private writeLocal(progress: PlayerProgress): void {
     try {
-      storageController.setValue(appConfig.platform.progressStorageKey, JSON.stringify({
+      storageController.setString(appConfig.platform.progressStorageKey, JSON.stringify({
         ...progress,
         weekStart: currentUtcWeekStart(this.now()),
       }));

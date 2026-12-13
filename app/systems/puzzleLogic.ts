@@ -35,11 +35,6 @@ export function moveLimitFor(
   return requiredMoves + Math.max(minimumFreeMoves, Math.ceil(requiredMoves * allowanceMultiplier));
 }
 
-export function canStartGroupDrag<T>(members: readonly T[], activeGroups: Iterable<readonly T[]>): boolean {
-  const heldMembers = new Set([...activeGroups].flatMap((group) => [...group]));
-  return members.every((member) => !heldMembers.has(member));
-}
-
 export function canUseTargetSlot<T>(occupant: T | undefined, movingMembers: ReadonlySet<T>, lockedMembers: ReadonlySet<T>): boolean {
   return !occupant || movingMembers.has(occupant) || !lockedMembers.has(occupant);
 }

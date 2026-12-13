@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { appConfig } from "../../app/config/appConfig";
 import { gameConfig } from "../../app/config/gameConfig";
-import { huzzleSoundGraph } from "../../app/systems/gameAudioController";
+import { huzzleSoundGraph } from "../../app/config/soundGraph";
 import { validateGraph } from "@soundtool/engine";
 
 test("defines the supported puzzle sizes and shapes", () => {
@@ -42,7 +42,8 @@ test("defines usable puzzle visual effects", () => {
 });
 
 test("defines independent music and sound-effect preferences", () => {
-  expect(appConfig.soundtrack.storageKey).not.toBe(appConfig.sfx.storageKey);
+  expect(appConfig.soundtrack.mutedStorageKey)
+    .not.toBe(appConfig.sfx.mutedStorageKey);
   expect(appConfig.soundtrack.volumeStorageKey)
     .not.toBe(appConfig.sfx.volumeStorageKey);
   expect(appConfig.soundtrack.initialVolume).toBe(0.75);
@@ -66,9 +67,20 @@ test("defines a valid event-driven sound graph", () => {
     "nextButton",
   ]);
   expect(huzzleSoundGraph.nodes.filter(({ type }) => type === "event"))
-    .toHaveLength(10);
+    .toHaveLength(15);
+  const sfxPlays = huzzleSoundGraph.nodes.filter(
+    (node) => node.type === "play" && node.bus === "sfx",
+  );
+  expect(sfxPlays.every((node) => node.group === "sfx")).toBe(true);
+  expect(huzzleSoundGraph.nodes).toContainEqual(
+    expect.objectContaining({ type: "stop-sound", soundId: "pointsCounter" }),
+  );
   expect(huzzleSoundGraph.nodes.filter(({ type }) => type === "random"))
     .toHaveLength(0);
+  expect(Object.entries(huzzleSoundGraph.sounds)
+    .filter(([, sound]) => sound.preload !== false)
+    .map(([soundId]) => soundId))
+    .toEqual(["introLoop", "gameLoop"]);
   for (const sound of Object.values(huzzleSoundGraph.sounds)) {
     expect(existsSync(join(process.cwd(), "public", sound.source))).toBe(true);
   }

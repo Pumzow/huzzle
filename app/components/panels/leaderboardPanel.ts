@@ -77,7 +77,7 @@ export class LeaderboardPanel {
       return;
     }
     showAnimatedDialog(this.dialog);
-    void this.load();
+    this.load();
   };
 
   private close = () => closeAnimatedDialog(this.dialog);
@@ -91,7 +91,7 @@ export class LeaderboardPanel {
       tab.classList.toggle("is-active", active);
       tab.setAttribute("aria-selected", String(active));
     });
-    void this.load();
+    this.load();
   };
 
   private async load(): Promise<void> {

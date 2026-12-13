@@ -1,3 +1,4 @@
+import { SceneManager } from "@pumzow/game-engine";
 import { SettingsPanel, settingsPanelMarkup } from "../panels/settingsPanel";
 import type { SceneRoute } from "../../types/sceneTypes";
 import { brandMarkup } from "./brand";
@@ -21,10 +22,7 @@ export class AppHeader {
   private readonly settings: SettingsPanel;
   private readonly backButton: HTMLButtonElement | null;
 
-  constructor(
-    private readonly root: HTMLElement,
-    private readonly onBack?: () => void,
-  ) {
+  constructor(private readonly root: HTMLElement) {
     if (AppHeader.instance)
       throw new Error("AppHeader is already initialized.");
     AppHeader.instance = this;
@@ -55,5 +53,5 @@ export class AppHeader {
     this.backButton?.removeEventListener("click", this.handleBack);
   }
 
-  private handleBack = () => this.onBack?.();
+  private handleBack = () => SceneManager.current.loadScene("mainMenu");
 }

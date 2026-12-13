@@ -102,7 +102,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
     const finish = (error?: unknown) => {
       if (settled) return;
       settled = true;
-      void cleanup().finally(() =>
+      cleanup().finally(() =>
         error ? rejectDismissal(error) : resolveDismissal()
       );
     };
@@ -150,7 +150,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
     const finish = (error?: unknown) => {
       if (settled) return;
       settled = true;
-      void cleanup().finally(() =>
+      cleanup().finally(() =>
         error ? rejectResult(error) : resolveResult(earned)
       );
     };
@@ -164,7 +164,7 @@ export class CapacitorAdsAdapter implements AdsAdapter {
       ),
     );
     try {
-      void AdMob.showRewardVideoAd().then(() => { earned = true; }).catch(finish);
+      AdMob.showRewardVideoAd().then(() => { earned = true; }).catch(finish);
     } catch (error) {
       finish(error);
     }

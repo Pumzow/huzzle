@@ -19,6 +19,8 @@ const TILE_TEXTURE_SIZE = gameConfig.pieces.textureSize;
 
 type MountedPuzzleBoard = {
   destroy(): void;
+  pause(): void;
+  resume(): void;
   applyDebugScenario(groups: readonly number[][], moves: number): boolean;
   applyDebugMoves(moves: number): boolean;
   completeDebugPuzzle(): boolean;
@@ -54,6 +56,7 @@ function mountPuzzleBoard(
   let geometry: PuzzleBoardGeometry | null = null;
   let geometryWidth = 0;
   let geometryHeight = 0;
+  let paused = false;
   let resizeObserver: ResizeObserver | null = null;
   let resizeFrame: number | null = null;
 
@@ -110,6 +113,7 @@ function mountPuzzleBoard(
       return;
     }
     app = application;
+    if (paused) app.ticker.stop();
     host.appendChild(app.canvas);
     resizeObserver = new ResizeObserver(scheduleResize);
     resizeObserver.observe(host);
@@ -219,7 +223,7 @@ function mountPuzzleBoard(
     });
   };
 
-  void start().catch((error) => {
+  start().catch((error) => {
     if (host && !disposed) {
       host.innerHTML = `<p class="loading">${
         error instanceof Error ? error.message : "Unable to start puzzle."
@@ -229,6 +233,14 @@ function mountPuzzleBoard(
   });
 
   return {
+    pause: () => {
+      paused = true;
+      app?.ticker.stop();
+    },
+    resume: () => {
+      paused = false;
+      app?.ticker.start();
+    },
     applyDebugScenario: (groups, moves) =>
       interaction?.applyDebugScenario(groups, moves) ?? false,
     applyDebugMoves: (moves) => interaction?.applyDebugMoves(moves) ?? false,
@@ -269,6 +281,14 @@ export class PuzzleBoard {
 
   completeDebugPuzzle(): boolean {
     return this.mounted.completeDebugPuzzle();
+  }
+
+  pause(): void {
+    this.mounted.pause();
+  }
+
+  resume(): void {
+    this.mounted.resume();
   }
 
   destroy(): void {

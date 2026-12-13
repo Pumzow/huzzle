@@ -5,6 +5,10 @@ import {
 
 export const eventDefinitions = {
   GameEntered: { name: "game:entered" },
+  GamePaused: { name: "game:paused" },
+  GameResumed: { name: "game:resumed" },
+  SoundtrackVolumeChanged: { name: "audio:soundtrack-volume-changed" },
+  SfxVolumeChanged: { name: "audio:sfx-volume-changed" },
   SceneEntered: SceneEventDefinitions.SceneEntered,
   StartGame: { name: "menu:start-game" },
   NextButton: { name: "puzzle:next-button" },

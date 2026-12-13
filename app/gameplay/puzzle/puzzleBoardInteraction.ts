@@ -2,7 +2,6 @@ import { Container, FederatedPointerEvent, Rectangle } from "pixi.js";
 import type { Position } from "@pumzow/game-engine";
 import { buildDebugPuzzleLayout } from "../../debug/debugPuzzleLayout";
 import {
-  canStartGroupDrag,
   minimumSwapsToSolve,
   moveLimitFor,
 } from "../../systems/puzzleLogic";
@@ -295,18 +294,10 @@ export class PuzzleBoardInteraction {
   }
 
   private startDrag(tile: PuzzleTile, event: FederatedPointerEvent): void {
-    if (this.won || this.settlingTiles.has(tile)) return;
+    if (this.won || this.activeDrags.size > 0 || this.settlingTiles.size > 0)
+      return;
     const { connections, effects, dragLayer, onStart } = this.options;
     const members = connections.membersFor(tile);
-    if (
-      this.activeDrags.has(event.pointerId) ||
-      members.some((member) => this.settlingTiles.has(member)) ||
-      !canStartGroupDrag(
-        members,
-        [...this.activeDrags.values()].map((drag) => drag.members),
-      )
-    )
-      return;
 
     effects.stopConnectionPulsesFor(members);
     if (!this.started) {

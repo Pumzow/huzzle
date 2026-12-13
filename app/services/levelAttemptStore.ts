@@ -25,7 +25,7 @@ function isPermutation(value: unknown, size: number): value is number[] {
 export class LevelAttemptStore {
   load(levelId: number, gridSize: GridSize, tileShape: TileShapeTypes): LevelAttemptSnapshot | null {
     try {
-      const raw = storageController.getValue(appConfig.levels.attemptStorageKey);
+      const raw = storageController.getString(appConfig.levels.attemptStorageKey);
       if (!raw) return null;
       const snapshot = JSON.parse(raw) as Partial<LevelAttemptSnapshot>;
       const tileCount = gridSize * gridSize;
@@ -51,7 +51,7 @@ export class LevelAttemptStore {
 
   save(snapshot: LevelAttemptSnapshot): void {
     try {
-      storageController.setValue(appConfig.levels.attemptStorageKey, JSON.stringify(snapshot));
+      storageController.setString(appConfig.levels.attemptStorageKey, JSON.stringify(snapshot));
     } catch {
       // The active level remains playable when storage is unavailable.
     }

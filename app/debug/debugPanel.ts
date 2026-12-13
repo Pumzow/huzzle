@@ -1,10 +1,8 @@
-import type { ActiveSoundSnapshot } from "@pumzow/game-engine";
+import { SoundManager, type ActiveSoundSnapshot } from "@pumzow/game-engine";
 import { gameConfig } from "../config/gameConfig";
 import { levelProgressStore } from "../services/levelProgressStore";
 import { offlineLevelStore } from "../services/offlineLevelStore";
 import { storageController } from "@pumzow/game-engine";
-import { soundManager } from "../systems/soundManager";
-import type { HuzzleAudioBackend } from "../systems/huzzleAudioBackend";
 import type { DebugSceneTarget } from "../types/debugTypes";
 import type { GridSize, SoundChannel, TileShapeTypes } from "../types/gameTypes";
 import type { Scene } from "../types/sceneTypes";
@@ -69,9 +67,7 @@ export class DebugPanel {
   private triggerDragged = false;
   private suppressTriggerClick = false;
 
-  constructor(
-    private readonly audioBackend: HuzzleAudioBackend,
-  ) {
+  constructor() {
     this.root.className = "debug-tools";
     this.root.innerHTML = `<button class="debug-trigger" type="button" aria-controls="debug-panel" aria-expanded="false">DEBUG <kbd>T</kbd></button>
       <aside class="debug-panel" id="debug-panel" aria-label="Huzzle debug tools" aria-hidden="true">
@@ -229,8 +225,7 @@ export class DebugPanel {
     this.runButton.removeEventListener("click", this.runScenario);
     this.audioFilterOptions.removeEventListener("change", this.changeAudioFilter);
     this.stopAudioRefresh();
-    soundManager.setSoundFilter(null);
-    this.audioBackend.setSoundFilter(null);
+    SoundManager.current.setSoundFilter(null);
     this.root.remove();
   }
 
@@ -290,17 +285,15 @@ export class DebugPanel {
   }
 
   private saveTriggerPosition(): void {
-    storageController.setValue(
+    storageController.setNumber(
       debugTriggerTopKey,
-      String(Math.round(this.trigger.getBoundingClientRect().top)),
+      Math.round(this.trigger.getBoundingClientRect().top),
     );
   }
 
   private restoreTriggerPosition(): void {
-    const storedTop = storageController.getValue(debugTriggerTopKey);
-    if (storedTop === null) return;
-    const savedTop = Number(storedTop);
-    if (Number.isFinite(savedTop)) this.setTriggerTop(savedTop);
+    const storedTop = storageController.getNumber(debugTriggerTopKey);
+    if (storedTop !== null) this.setTriggerTop(storedTop);
   }
 
   private constrainTriggerPosition = () => {
@@ -551,11 +544,8 @@ export class DebugPanel {
 
   private renderAudio(): void {
     this.renderAudioFilterOptions();
-    const filter = soundManager.getSoundFilter();
-    const sounds = [
-      ...soundManager.getActiveSounds(),
-      ...this.audioBackend.getActiveSounds(),
-    ].filter(
+    const filter = SoundManager.current.getSoundFilter();
+    const sounds = SoundManager.current.getActiveSounds().filter(
       ({ source }) => filter === null || filter.includes(source),
     );
     this.audioSummary.textContent = sounds.length === 0
@@ -647,17 +637,13 @@ export class DebugPanel {
       ),
       ({ value }) => value,
     );
-    soundManager.setSoundFilter(selected.length > 0 ? selected : null);
-    this.audioBackend.setSoundFilter(selected.length > 0 ? selected : null);
+    SoundManager.current.setSoundFilter(selected.length > 0 ? selected : null);
     this.renderAudio();
   };
 
   private renderAudioFilterOptions(): void {
-    const selected = soundManager.getSoundFilter();
-    const sources = [...new Set([
-      ...soundManager.getKnownSoundSources(),
-      ...this.audioBackend.getKnownSoundSources(),
-    ])].sort((left, right) => left.localeCompare(right));
+    const selected = SoundManager.current.getSoundFilter();
+    const sources = SoundManager.current.getKnownSoundSources();
     const existing = Array.from(
       this.audioFilterOptions.querySelectorAll<HTMLInputElement>(
         '[name="audio-sound-filter"]',
