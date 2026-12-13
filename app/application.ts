@@ -1,4 +1,5 @@
 import { appConfig, resolveAssetPath } from "./config/appConfig";
+import { gameConfig } from "./config/gameConfig";
 import { SoundEngine } from "@soundtool/engine";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Haptics } from "@capacitor/haptics";
@@ -29,8 +30,6 @@ import { AppHeader, appHeaderMarkup } from "./components/common/appHeader";
 import { platformSession } from "./services/platformSession";
 import { initializeVisualEffects } from "./effects/ambientEffects";
 import { InteractionEffects } from "./effects/interactionEffects";
-import { prefersReducedMotion } from "./effects/reducedMotion";
-import { animateSceneEntrance, animateSceneExit } from "./effects/sceneEffects";
 import { huzzleSoundGraph } from "./config/soundGraph";
 import { eventDefinitions } from "./events/gameEventDefinitions";
 import { themeManager } from "./systems/themeManager";
@@ -64,7 +63,7 @@ export class Application {
       }),
     });
     this.initSoundManager();
-    
+
     root.innerHTML = `${appHeaderMarkup()}<div class="scene-host"></div>`;
     this.sceneRoot = root.querySelector<HTMLElement>(".scene-host")!;
     this.header = new AppHeader(root);
@@ -77,12 +76,26 @@ export class Application {
       SceneEventDefinitions.SceneEntered,
       this.handleSceneEntered,
     );
-    eventsManager.on(
-      SceneEventDefinitions.SceneExiting,
-      this.handleSceneExiting,
-    );
 
-    new SceneManager(this.sceneRoot, sceneRegistry);
+    const transition = gameConfig.visualEffects.sceneTransition;
+    new SceneManager(this.sceneRoot, sceneRegistry, {
+      transitions: {
+        enter: {
+          duration: transition.duration,
+          ease: "power2.out",
+          blurPx: transition.blurPx,
+          scale: transition.initialScale,
+          offsetY: transition.offsetPx,
+        },
+        exit: {
+          duration: transition.duration,
+          ease: "power2.in",
+          blurPx: transition.blurPx,
+          scale: 0.985,
+          offsetY: transition.offsetPx * -0.6,
+        },
+      },
+    });
   }
 
   start(): void {
@@ -118,10 +131,6 @@ export class Application {
       SceneEventDefinitions.SceneEntered,
       this.handleSceneEntered,
     );
-    eventsManager.off(
-      SceneEventDefinitions.SceneExiting,
-      this.handleSceneExiting,
-    );
     try {
       await SceneManager.destroy();
     } finally {
@@ -146,25 +155,9 @@ export class Application {
     }
   }
 
-  private handleSceneEntered = ({
-    scene,
-    element,
-  }: SceneLifecyclePayload): void => {
+  private handleSceneEntered = ({ scene }: SceneLifecyclePayload): void => {
     this.debugPanel?.setScene(scene as Scene);
-    animateSceneEntrance(element);
-  };
-
-  private handleSceneExiting = ({
-    ...payload
-  }: SceneLifecyclePayload): void => {
-    const finishExit = () =>
-      eventsManager.emit(SceneEventDefinitions.SceneExit, payload);
-    if (prefersReducedMotion()) {
-      finishExit();
-      return;
-    }
-    animateSceneExit(payload.element).then(finishExit, finishExit);
-  };
+  }
 
   private handlePageHide = (): void => {
     this.destroy().catch((error) => {

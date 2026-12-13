@@ -1,3 +1,5 @@
+import { Mover } from "@pumzow/game-engine";
+
 export type PuzzleHUDState = {
   moves: number;
   moveLimit: number;
@@ -47,7 +49,7 @@ export function puzzleHUDMarkup(options: PuzzleHUDOptions): string {
 export class PuzzleHUD {
   private holdTimeout: ReturnType<typeof globalThis.setTimeout> | null = null;
   private finishTimeout: ReturnType<typeof globalThis.setTimeout> | null = null;
-  private animations: Animation[] = [];
+  private readonly mover = new Mover();
   private introActive = false;
 
   constructor(private readonly root: ParentNode, private readonly options: PuzzleHUDOptions) {}
@@ -141,37 +143,20 @@ export class PuzzleHUD {
     const source = this.root.querySelector<HTMLElement>(introSelector);
     const target = this.root.querySelector<HTMLElement>(targetSelector);
     if (!source || !target) return;
-    const sourceBounds = source.getBoundingClientRect();
-    const targetBounds = target.getBoundingClientRect();
-    const translateX =
-      targetBounds.left + targetBounds.width / 2 -
-      (sourceBounds.left + sourceBounds.width / 2);
-    const translateY =
-      targetBounds.top + targetBounds.height / 2 -
-      (sourceBounds.top + sourceBounds.height / 2);
-    const scale = Math.min(
-      1,
-      targetBounds.width / Math.max(1, sourceBounds.width),
-      targetBounds.height / Math.max(1, sourceBounds.height),
-    );
-    this.animations.push(source.animate([
-      { opacity: 1, transform: "translate(0, 0) scale(1)" },
-      {
-        opacity: .15,
-        transform: `translate(${translateX}px, ${translateY}px) scale(${scale})`,
-      },
-    ], {
-      duration,
-      easing: "cubic-bezier(.22, 1, .36, 1)",
-      fill: "forwards",
-    }));
+
+    this.mover.move(source, target, {
+      duration: duration / 1000,
+      ease: "power3.out",
+      scaleToFit: true,
+      fromOpacity: 1,
+      toOpacity: .15,
+    });
   }
 
   private finishIntro(): void {
     const intro = this.root.querySelector<HTMLElement>("[data-hud-intro]");
     const toolbar = this.root.querySelector<HTMLElement>(".game-toolbar");
-    this.animations.forEach((animation) => animation.cancel());
-    this.animations = [];
+    this.mover.cancel();
     if (intro) {
       intro.hidden = true;
       intro.classList.remove("is-settling");

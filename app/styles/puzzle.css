@@ -75,6 +75,7 @@
   box-shadow: none;
   backdrop-filter: none;
 }
+.hud-intro.is-settling .hud-intro-stat { text-align: left; }
 .hud-intro-stat { min-width: 110px; text-align: center; }
 .hud-intro-stat span {
   display: block;
@@ -146,29 +147,32 @@
 .canvas-host canvas { display: block; width: 100%; height: 100%; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: #d9e9e1; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
 
-.scene-stage {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  min-height: 100%;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .win-card {
-  position: absolute;
-  z-index: 4;
-  left: 50%;
-  bottom: 24px;
-  width: min(390px, calc(100% - 32px));
+  position: relative;
+  width: 100%;
+  margin: 0;
   padding: 16px 18px;
-  transform: translateX(-50%);
   border-radius: 18px;
   color: var(--ink);
   background: var(--win-surface);
   box-shadow: 0 18px 45px rgba(4, 28, 30, .3);
   text-align: center;
 }
+.completion-dialog {
+  position: fixed;
+  top: 50dvh;
+  left: 50vw;
+  width: min(390px, calc(100vw - var(--app-safe-area-left) - var(--app-safe-area-right) - 32px));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  transform: translate(-50%, -50%);
+}
+.completion-dialog::backdrop { background: rgba(9, 24, 25, .62); backdrop-filter: blur(7px); }
+.completion-dialog[data-inspecting]::backdrop { background: transparent; backdrop-filter: none; }
 .win-result, .completion-action-button { position: relative; z-index: 1; }
 .win-card strong { display: block; font: 600 24px var(--font-display), serif; }
 .win-card p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
@@ -244,14 +248,18 @@
 .target-hint-button small svg { display: block; width: 17px; height: 17px; }
 .target-hint-button.is-active small { border-left-color: rgba(255,255,255,.3); color: #fff; }
 .puzzle-settings-dialog {
+  position: fixed;
+  top: 50dvh;
+  left: 50vw;
   width: min(430px, calc(100vw - var(--app-safe-area-left) - var(--app-safe-area-right) - 24px));
   max-height: min(680px, calc(100dvh - var(--app-safe-area-top) - var(--app-safe-area-bottom) - var(--ad-banner-height) - 24px));
-  margin: auto;
+  margin: 0;
   padding: 0;
   overflow: visible;
   border: 0;
   color: var(--ink);
   background: transparent;
+  transform: translate(-50%, -50%);
 }
 .puzzle-settings-dialog::backdrop { background: rgba(7, 27, 29, .56); backdrop-filter: blur(9px); }
 .puzzle-settings-card {

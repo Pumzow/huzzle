@@ -86,6 +86,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
   >();
   private loadingNextLevel = false;
   private readyResolved = false;
+  private shouldPlayHudIntroAfterTransition = false;
   private readonly layout: PuzzleSceneLayout;
   private readonly attempts = new PuzzleAttemptController();
   private readonly timer = new GameTimer();
@@ -268,6 +269,18 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
   completeDebugPuzzle(): void {
     this.debugScenarioActive = true;
     this.board?.completeDebugPuzzle();
+  }
+
+  playDebugHudIntro(): void {
+    if (!this.isActive) return;
+    this.hud?.playIntro();
+  }
+
+  protected override onAfterEnterTransition(): void {
+    super.onAfterEnterTransition();
+    if (!this.shouldPlayHudIntroAfterTransition) return;
+    this.shouldPlayHudIntroAfterTransition = false;
+    this.hud?.playIntro();
   }
 
   restartDebugPuzzle(): void {
@@ -678,7 +691,7 @@ export class PuzzleScene extends BaseScene<PuzzleSceneConfig> {
       !this.timer.started &&
       this.progress.moves === 0
     ) {
-      this.hud?.playIntro();
+      this.shouldPlayHudIntroAfterTransition = true;
     }
     this.markReady();
   };

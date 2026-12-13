@@ -2,46 +2,6 @@ import { gsap } from "gsap";
 import { gameConfig } from "../config/gameConfig";
 import { prefersReducedMotion } from "./reducedMotion";
 
-export function animateSceneEntrance(element: HTMLElement | null): void {
-  if (!element || prefersReducedMotion()) return;
-  const config = gameConfig.visualEffects.sceneTransition;
-  gsap.fromTo(
-    element,
-    {
-      autoAlpha: 0,
-      filter: `blur(${config.blurPx}px)`,
-      scale: config.initialScale,
-      y: config.offsetPx,
-    },
-    {
-      autoAlpha: 1,
-      clearProps: "all",
-      duration: config.duration,
-      ease: "power2.out",
-      filter: "blur(0px)",
-      scale: 1,
-      y: 0,
-    },
-  );
-}
-
-export function animateSceneExit(element: Element): Promise<void> {
-  if (prefersReducedMotion()) return Promise.resolve();
-  const config = gameConfig.visualEffects.sceneTransition;
-  return new Promise((resolve) => {
-    gsap.to(element, {
-      autoAlpha: 0,
-      duration: config.duration,
-      ease: "power2.in",
-      filter: `blur(${config.blurPx}px)`,
-      onComplete: resolve,
-      overwrite: true,
-      scale: 0.985,
-      y: config.offsetPx * -0.6,
-    });
-  });
-}
-
 export function animateLeaderboardRows(rows: HTMLElement[]): void {
   if (prefersReducedMotion()) return;
   const config = gameConfig.visualEffects.leaderboard;

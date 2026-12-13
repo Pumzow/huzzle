@@ -5,16 +5,20 @@
 @media (orientation: landscape) and (min-width: 560px) {
   .workspace {
     align-items: stretch;
-    justify-content: stretch;
+    justify-content: center;
     margin-top: 0;
+    padding: clamp(10px, 1.8dvh, 20px) clamp(12px, 2vw, 32px);
   }
 
   .puzzle-column {
     height: 100%;
-    grid-template-columns: minmax(0, 1fr) clamp(176px, 24%, 320px);
-    grid-template-rows: min-content minmax(0, 1fr);
-    grid-template-areas: "board actions" "board hud";
-    column-gap: clamp(12px, 2%, 32px);
+    grid-template-columns:
+      minmax(0, var(--puzzle-sidebar-width, clamp(176px, 24%, 320px)))
+      minmax(0, var(--puzzle-board-width, 1fr))
+      minmax(0, var(--puzzle-sidebar-width, clamp(176px, 24%, 320px)));
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "actions board hud";
+    column-gap: var(--puzzle-sidebar-gap, clamp(12px, 2vw, 32px));
     row-gap: clamp(12px, 2vh, 32px);
   }
 
@@ -26,20 +30,21 @@
   }
   .board-actions {
     grid-area: actions;
-    align-self: end;
+    align-self: start;
     flex-direction: column;
     align-items: stretch;
-    justify-content: flex-end;
-    gap: 12px;
+    justify-content: center;
+    gap: clamp(12px, 2vh, 24px);
     margin: 0;
     padding: 0;
   }
   .level-label { font-size: clamp(14px, 2vw, 20px); }
-  .board-action-buttons { flex-wrap: wrap; }
+  .board-action-buttons { flex-direction: column; align-items: stretch; }
   .target-hint-button, .puzzle-settings-button { justify-content: center; }
   .game-toolbar {
     grid-area: hud;
     align-self: start;
+    justify-self: stretch;
     grid-template-columns: 1fr;
     align-content: start;
     gap: 14px;
@@ -50,11 +55,30 @@
   }
   .game-toolbar--without-stars { grid-template-columns: 1fr; }
   .hud-intro { grid-area: board; }
-  .game-stats { flex-direction: column; gap: 12px; }
+  .game-stats { flex-direction: column; align-items: flex-start; gap: 12px; }
   .timer { justify-self: start; text-align: left; }
   .star-stat { justify-self: start; text-align: left; }
   .stars { font-size: clamp(20px, 3vw, 28px); }
   .hud-intro-content { gap: clamp(20px, 5vw, 60px); }
+}
+
+@media (orientation: landscape) and (min-width: 720px) {
+  .game-toolbar--without-stars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+    padding: 14px 12px;
+  }
+  .game-toolbar--without-stars .game-stats {
+    min-width: 0;
+    padding-right: 12px;
+    border-right: 1px solid rgba(255,255,255,.12);
+  }
+  .game-toolbar--without-stars .timer {
+    min-width: 0;
+    justify-self: stretch;
+    padding-left: 12px;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -118,7 +142,7 @@
 }
 
 @media (max-height: 520px) {
-  .panel-dialog, .panel-dialog-card,
+  .panel-dialog-card,
   .puzzle-settings-dialog, .puzzle-settings-card {
     max-height: calc(100dvh - var(--app-safe-area-top) - var(--app-safe-area-bottom) - var(--ad-banner-height) - 16px);
   }

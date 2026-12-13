@@ -43,12 +43,14 @@ export function calculatePuzzleColumnLayout({
     return { columnWidth: 0, boardWidth: 0 };
 
   if (landscape) {
+    const sidePanelsWidth = sidebarWidth * 2 + sidebarGap * 2;
+    const boardWidth = Math.max(
+      0,
+      Math.min(width - sidePanelsWidth, height * aspect),
+    );
     return {
-      columnWidth: width,
-      boardWidth: Math.max(
-        0,
-        Math.min(width - sidebarWidth - sidebarGap, height * aspect),
-      ),
+      columnWidth: Math.min(width, boardWidth + sidePanelsWidth),
+      boardWidth,
     };
   }
 
@@ -175,8 +177,13 @@ export class PuzzleSceneLayout {
   }
 
   private readonly layoutPuzzleColumn = (): void => {
-    const workspaceWidth = this.workspace.clientWidth;
-    const workspaceHeight = this.workspace.clientHeight;
+    const workspaceStyle = getComputedStyle(this.workspace);
+    const paddingLeft = Number.parseFloat(workspaceStyle.paddingLeft) || 0;
+    const paddingRight = Number.parseFloat(workspaceStyle.paddingRight) || 0;
+    const paddingTop = Number.parseFloat(workspaceStyle.paddingTop) || 0;
+    const paddingBottom = Number.parseFloat(workspaceStyle.paddingBottom) || 0;
+    const workspaceWidth = this.workspace.clientWidth - paddingLeft - paddingRight;
+    const workspaceHeight = this.workspace.clientHeight - paddingTop - paddingBottom;
     if (workspaceWidth <= 0 || workspaceHeight <= 0) return;
 
     const style = getComputedStyle(this.actions);
@@ -207,6 +214,24 @@ export class PuzzleSceneLayout {
     const nextWidth = `${columnWidth}px`;
     if (this.puzzleColumn.style.width !== nextWidth) {
       this.puzzleColumn.style.width = nextWidth;
+    }
+    if (landscape) {
+      this.puzzleColumn.style.setProperty(
+        "--puzzle-sidebar-width",
+        `${sidebarWidth}px`,
+      );
+      this.puzzleColumn.style.setProperty(
+        "--puzzle-sidebar-gap",
+        `${sidebarGap}px`,
+      );
+      this.puzzleColumn.style.setProperty(
+        "--puzzle-board-width",
+        `${boardWidth}px`,
+      );
+    } else {
+      this.puzzleColumn.style.removeProperty("--puzzle-sidebar-width");
+      this.puzzleColumn.style.removeProperty("--puzzle-sidebar-gap");
+      this.puzzleColumn.style.removeProperty("--puzzle-board-width");
     }
     if (this.canvasWrap) {
       const boardWidthStyle = landscape ? `${boardWidth}px` : "";

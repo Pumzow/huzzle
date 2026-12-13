@@ -44,6 +44,7 @@ export class DebugPanel {
   private readonly movesInput: HTMLInputElement;
   private readonly starsInput: HTMLInputElement;
   private readonly timerInput: HTMLInputElement;
+  private readonly playHudIntroButton: HTMLButtonElement;
   private readonly restartPuzzleButton: HTMLButtonElement;
   private readonly completePuzzleButton: HTMLButtonElement;
   private readonly grid: HTMLElement;
@@ -104,6 +105,7 @@ export class DebugPanel {
             <label>Stars<input name="stars" type="number" min="0" step="1"></label>
             <label>Time remaining<input name="timer" type="number" min="0" step="1"></label>
           </div>
+          <div class="debug-actions"><button class="debug-secondary" type="button" data-play-hud-intro>Play HUD intro</button></div>
           <div class="debug-actions"><button class="debug-secondary" type="button" data-restart-puzzle>Restart</button><button type="button" data-complete-puzzle>Complete</button></div>
           <p class="debug-help">Drag across cells to paint a connected group. Each new drag creates another group.</p>
           <div class="debug-scenario-grid" aria-label="Debug puzzle grouping grid"></div>
@@ -133,6 +135,7 @@ export class DebugPanel {
     this.movesInput = requiredElement(this.root, '[name="moves"]');
     this.starsInput = requiredElement(this.root, '[name="stars"]');
     this.timerInput = requiredElement(this.root, '[name="timer"]');
+    this.playHudIntroButton = requiredElement(this.root, "[data-play-hud-intro]");
     this.restartPuzzleButton = requiredElement(
       this.root,
       "[data-restart-puzzle]",
@@ -172,6 +175,7 @@ export class DebugPanel {
     this.movesInput.addEventListener("change", this.applyRuntimeValues);
     this.starsInput.addEventListener("change", this.applyRuntimeValues);
     this.timerInput.addEventListener("change", this.applyRuntimeValues);
+    this.playHudIntroButton.addEventListener("click", this.playHudIntro);
     this.restartPuzzleButton.addEventListener("click", this.restartPuzzle);
     this.completePuzzleButton.addEventListener("click", this.completePuzzle);
     this.grid.addEventListener("pointerdown", this.startDrawing);
@@ -213,6 +217,7 @@ export class DebugPanel {
     this.movesInput.removeEventListener("change", this.applyRuntimeValues);
     this.starsInput.removeEventListener("change", this.applyRuntimeValues);
     this.timerInput.removeEventListener("change", this.applyRuntimeValues);
+    this.playHudIntroButton.removeEventListener("click", this.playHudIntro);
     this.restartPuzzleButton.removeEventListener("click", this.restartPuzzle);
     this.completePuzzleButton.removeEventListener("click", this.completePuzzle);
     this.grid.removeEventListener("pointerdown", this.startDrawing);
@@ -430,6 +435,11 @@ export class DebugPanel {
   };
 
   private restartPuzzle = () => this.scene?.restartDebugPuzzle?.();
+
+  private playHudIntro = () => {
+    this.close();
+    this.scene?.playDebugHudIntro?.();
+  };
 
   private completePuzzle = () => this.scene?.completeDebugPuzzle?.();
 

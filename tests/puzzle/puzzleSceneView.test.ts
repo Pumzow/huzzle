@@ -36,7 +36,7 @@ test("fits portrait boards within the height left after actions and HUD", () => 
   expect(layout.boardWidth / boardAspectFor("card", 8)).toBe(270);
 });
 
-test("reserves a landscape sidebar while fitting and centering the board", () => {
+test("keeps the landscape board centered between balanced side panels", () => {
   const layout = calculatePuzzleColumnLayout({
     width: 800,
     height: 360,
@@ -49,8 +49,25 @@ test("reserves a landscape sidebar while fitting and centering the board", () =>
   });
 
   expect(layout.columnWidth).toBe(800);
-  expect(layout.boardWidth).toBe(360);
-  expect(800 - 200 - 24).toBeGreaterThan(layout.boardWidth);
+  expect(layout.boardWidth).toBe(352);
+  expect(layout.columnWidth).toBe(layout.boardWidth + 2 * 200 + 2 * 24);
+});
+
+test("does not spread the landscape HUD to the far edge on wide screens", () => {
+  const layout = calculatePuzzleColumnLayout({
+    width: 2400,
+    height: 900,
+    actionsHeight: 56,
+    toolbarHeight: 90,
+    aspect: 1,
+    landscape: true,
+    sidebarWidth: 320,
+    sidebarGap: 32,
+  });
+
+  expect(layout.boardWidth).toBe(900);
+  expect(layout.columnWidth).toBe(1604);
+  expect(layout.columnWidth).toBeLessThan(2400);
 });
 
 test("fits portrait-shaped boards in a landscape viewport without distorting them", () => {

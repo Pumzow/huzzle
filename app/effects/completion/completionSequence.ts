@@ -57,7 +57,7 @@ export class CompletionSequence {
       return;
     }
 
-    gsap.set(card, { autoAlpha: 0, xPercent: -50, y: 14 });
+    gsap.set(card, { autoAlpha: 0, y: 14 });
     gsap.set(earnedStarElements, {
       autoAlpha: 0,
       filter: "brightness(1.8)",
@@ -92,7 +92,6 @@ export class CompletionSequence {
         autoAlpha: 1,
         duration: completion.modal.duration,
         ease: "power2.out",
-        xPercent: -50,
         y: 0,
       },
       completion.modal.delayBeforeShow,

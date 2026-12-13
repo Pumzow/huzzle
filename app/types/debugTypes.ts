@@ -27,6 +27,7 @@ export interface DebugSceneTarget {
   ): () => void;
   applyDebugPuzzleRuntime?(state: Partial<DebugPuzzleRuntimeState>): void;
   applyDebugPuzzleScenario?(scenario: DebugPuzzleScenario): void;
+  playDebugHudIntro?(): void;
   completeDebugPuzzle?(): void;
   restartDebugPuzzle?(): void;
   onDebugProgressChanged?(progress: PlayerProgress): void;
