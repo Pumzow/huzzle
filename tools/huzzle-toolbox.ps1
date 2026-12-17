@@ -38,6 +38,12 @@ $actions = @(
         Command = 'scripts\build-android-release.bat'; Interactive = $true; Confirm = $null
     },
     [pscustomobject]@{
+        Id = 'create-apk'; Category = 'Release'; Title = 'Create APK from AAB'
+        Description = 'Build an installable APK from a saved release bundle.'
+        Tooltip = 'Select a version folder under outputs. The universal APK is created beside its AAB using the release signing key.'
+        Command = 'scripts\build-apk-from-aab.bat'; Interactive = $true; Confirm = $null
+    },
+    [pscustomobject]@{
         Id = 'open-bundle'; Category = 'Release'; Title = 'Open release output'
         Description = 'Browse versioned Play Store bundles.'
         Tooltip = 'Opens the outputs folder. Each successful release is stored under its version name with a clearly named .aab file.'
